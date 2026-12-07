@@ -87,6 +87,10 @@ table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:left;font
 .fval{text-align:center}.fval input{font:900 44px/1.1 Nunito,sans-serif;text-align:center;border:0;background:transparent;padding:0;font-variant-numeric:tabular-nums}.fval span{display:block;font-size:13px;color:var(--mut);font-weight:800}
 .fdone{min-height:64px;border:0;border-radius:20px;background:var(--grn);color:var(--on);font:900 20px Nunito,sans-serif;cursor:pointer}
 .fsets{display:flex;flex-wrap:wrap;gap:6px}.fsets span{font-size:13px;font-weight:800;border-radius:10px;padding:4px 10px;background:var(--card2);color:var(--mut)}.fsets span.ok{background:color-mix(in srgb,var(--grn) 30%,var(--card));color:var(--ink)}.fsets span.cur{outline:2px solid var(--red)}
+.howto{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:start;margin-bottom:14px}
+@media(max-width:560px){.howto{grid-template-columns:minmax(0,1fr)}}
+.figbox{background:var(--card);border-radius:20px;padding:8px 8px 10px;text-align:center}.figbox svg{width:100%;max-width:300px;height:auto;display:block;margin:0 auto}
+.hsteps{padding-left:22px;margin:6px 0;display:grid;gap:6px;font-size:15px}
 .modeb{width:44px;height:44px;border-radius:14px;border:0;background:var(--card);color:var(--ink);cursor:pointer;display:grid;place-items:center;flex:none}.modeb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .logo{width:48px;height:48px;border-radius:16px;background:var(--red);display:grid;place-items:center;flex:none}
 .bub{background:var(--card);border-radius:22px 22px 22px 6px;padding:14px 16px;font-weight:700;line-height:1.45;margin-top:14px}
@@ -397,6 +401,333 @@ const LADDERS=[
  ['Back lever',[['skincat',5,'r'],['tuckbl',10,'s'],['advtuckbl',10,'s'],['straddlebl',5,'s'],['bl',5,'s']]],
  ['Planche',[['plean',20,'s'],['tuckpl',10,'s'],['advtuckpl',8,'s'],['straddlepl',5,'s'],['planche',3,'s']]]];
 const TYPES={wr:'Weight and reps',bw:'Bodyweight reps',dur:'Time',cardio:'Distance and time'};
+/* ---------- exercise diagrams: a stick figure posed by joint angles ---------- */
+const FL={u:21,f:19,o:39,t:32,s:32,h:11};
+const FR=d=>d*Math.PI/180;
+const fdn=(a,l,o)=>[o[0]+l*Math.sin(FR(a)),o[1]+l*Math.cos(FR(a))];
+const fup=(a,l,o)=>[o[0]+l*Math.sin(FR(a)),o[1]-l*Math.cos(FR(a))];
+function figFK(p){
+ const P={},o=p.o||0;P.p=[0,0];
+ if(p.v==='front'){
+  P.n=fup(o,FL.o,P.p);P.hd=fup(o,FL.o+FL.h,P.p);
+  const sh=11,hp=7,c=Math.cos(FR(o)),sn=Math.sin(FR(o));
+  P.s=[P.n[0]+sh*c,P.n[1]+sh*sn];P.s2=[P.n[0]-sh*c,P.n[1]-sh*sn];P.p1=[hp*c,hp*sn];P.p2=[-hp*c,-hp*sn];
+  const ua=p.u||0,fa=p.f??ua,ta=p.t||0,sa=p.s??ta,ua2=p.u2??ua,fa2=p.f2??(p.u2!=null?p.u2:fa),ta2=p.t2??ta,sa2=p.s2??(p.t2!=null?p.t2:sa);
+  P.e=fdn(ua+o,FL.u,P.s);P.w=fdn(fa+o,FL.f,P.e);P.e2=fdn(-ua2+o,FL.u,P.s2);P.w2=fdn(-fa2+o,FL.f,P.e2);
+  P.k=fdn(ta+o,FL.t,P.p1);P.a=fdn(sa+o,FL.s,P.k);P.k2=fdn(-ta2+o,FL.t,P.p2);P.a2=fdn(-sa2+o,FL.s,P.k2);
+  P.t1=fdn(sa+o+90,9,P.a);P.t2=fdn(-sa2+o-90,9,P.a2);
+ }else{
+  P.s=fup(o,FL.o,P.p);P.hd=fup(o+(p.n||0),FL.h,P.s);
+  const u=p.u||0,f=p.f??u,t=p.t||0,s=p.s??t,u2=p.u2??u,f2=p.f2??(p.u2!=null?p.u2:f),t2=p.t2??t,s2=p.s2??(p.t2!=null?p.t2:s);
+  P.e=fdn(u,FL.u,P.s);P.w=fdn(f,FL.f,P.e);P.e2=fdn(u2,FL.u,P.s);P.w2=fdn(f2,FL.f,P.e2);
+  P.k=fdn(t,FL.t,P.p);P.a=fdn(s,FL.s,P.k);P.k2=fdn(t2,FL.t,P.p);P.a2=fdn(s2,FL.s,P.k2);
+  P.t1=fdn(s+90-(p.ft||0),10,P.a);P.t2=fdn(s2+90-(p.ft2??p.ft??0),10,P.a2);
+ }
+ const an=p.an||'a',at=p.at||[120,154],ref=P[an],dx=at[0]-ref[0],dy=at[1]-ref[1];
+ for(const k in P)P[k]=[P[k][0]+dx,P[k][1]+dy];
+ if(p.rot){const r=FR(p.rot),cx=at[0],cy=at[1];for(const k in P){const x=P[k][0]-cx,y=P[k][1]-cy;P[k]=[cx+x*Math.cos(r)-y*Math.sin(r),cy+x*Math.sin(r)+y*Math.cos(r)]}}
+ return P;
+}
+function figLerp(a,b,t){const o={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){const x=a[k],y=b[k];o[k]=typeof x==='number'&&typeof y==='number'?x+(y-x)*t:(t<.5?x:y)??x??y}return o}
+const FC={ink:'var(--ink)',acc:'var(--red)',acc2:'var(--blue)',kit:'var(--mut)'};
+function figProp(q,P){
+ const at=q.at?P[q.at]:null,L=(a,b,w,c)=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${c||FC.kit}" stroke-width="${w||4}" stroke-linecap="round"/>`;
+ const R=(x,y,w,h,c,r)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r??3}" fill="${c||FC.kit}" opacity=".55"/>`;
+ switch(q.k){
+  case'bb':return `<circle cx="${at[0]+(q.dx||0)}" cy="${at[1]+(q.dy||0)}" r="${q.r||17}" fill="none" stroke="${FC.acc}" stroke-width="5"/><circle cx="${at[0]+(q.dx||0)}" cy="${at[1]+(q.dy||0)}" r="3" fill="${FC.acc}"/>`;
+  case'db':return `<rect x="${at[0]-9+(q.dx||0)}" y="${at[1]-5+(q.dy||0)}" width="18" height="10" rx="3" fill="${FC.acc}"/>`;
+  case'kb':return `<circle cx="${at[0]}" cy="${at[1]+9}" r="8" fill="${FC.acc}"/><path d="M${at[0]-5} ${at[1]+3}Q${at[0]} ${at[1]-6} ${at[0]+5} ${at[1]+3}" fill="none" stroke="${FC.acc}" stroke-width="3"/>`;
+  case'wheel':return `<circle cx="${at[0]}" cy="${at[1]+2}" r="9" fill="none" stroke="${FC.acc}" stroke-width="4"/>`;
+  case'bar':return L([q.x-28,q.y],[q.x+28,q.y],3,FC.kit)+`<circle cx="${q.x}" cy="${q.y}" r="4" fill="${FC.acc}"/>`+L([q.x+28,q.y],[q.x+28,0],3)+L([q.x-28,q.y],[q.x-28,0],3);
+  case'pbars':return `<circle cx="${q.x}" cy="${q.y}" r="4" fill="${FC.acc}"/>`+L([q.x,q.y+4],[q.x,160],3);
+  case'rings':return L([at[0],0],[at[0],at[1]-7],2)+`<circle cx="${at[0]}" cy="${at[1]-1}" r="6" fill="none" stroke="${FC.acc}" stroke-width="3"/>`;
+  case'pole':return L([q.x,0],[q.x,160],5);
+  case'cable':return L(at,q.to,2,FC.acc2)+`<circle cx="${q.to[0]}" cy="${q.to[1]}" r="5" fill="${FC.kit}"/>`+(q.post?L([q.to[0]+6,0],[q.to[0]+6,160],5):'');
+  case'bench':return R(q.x,q.y,q.w,7)+L([q.x+6,q.y+7],[q.x+6,160],3)+L([q.x+q.w-6,q.y+7],[q.x+q.w-6,160],3);
+  case'box':return R(q.x,q.y,q.w,160-q.y,FC.kit,4);
+  case'wall':return R(q.x,0,8,160,FC.kit,0);
+  case'pad':return R(q.x,q.y,q.w,q.h,FC.kit,4);
+  case'line':return L([q.x1,q.y1],[q.x2,q.y2],q.w||5);
+  case'seat':return R(q.x,q.y,q.w,6)+L([q.x+q.w/2,q.y+6],[q.x+q.w/2,160],4);
+  case'rope':return `<ellipse cx="${q.x}" cy="${q.y}" rx="${q.rx}" ry="${q.ry}" fill="none" stroke="${FC.acc2}" stroke-width="2"/>`;
+  case'belt':return R(40,154,170,8,FC.kit,4);
+  case'water':return `<path d="M0 120 Q30 112 60 120 T120 120 T180 120 T240 120" fill="none" stroke="${FC.acc2}" stroke-width="3" opacity=".6"/>`;
+  case'bike':return `<circle cx="78" cy="138" r="20" fill="none" stroke="${FC.kit}" stroke-width="3"/><circle cx="168" cy="138" r="20" fill="none" stroke="${FC.kit}" stroke-width="3"/>`+L([78,138],[112,104],3)+L([112,104],[168,138],3)+L([150,84],[168,138],3)+L([112,104],[150,84],3);
+  case'arrow':return '';
+ }
+ return '';
+}
+function figSVG(def,t){
+ const p=def.b?figLerp(def.a,def.b,t):def.a,P=figFK(p);
+ const L=(a,b,w,op)=>`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="${FC.ink}" stroke-width="${w}" stroke-linecap="round" opacity="${op||1}"/>`;
+ const props=(def.props||[]).map(q=>figProp(q,P)).join('');
+ let body='';
+ if(p.v==='front'){
+  body=L(P.p,P.n,9)+L(P.s,P.s2,8)+L(P.p1,P.p2,8)+L(P.s,P.e,7)+L(P.e,P.w,6)+L(P.s2,P.e2,7)+L(P.e2,P.w2,6)+L(P.p1,P.k,8)+L(P.k,P.a,7)+L(P.a,P.t1,5)+L(P.p2,P.k2,8)+L(P.k2,P.a2,7)+L(P.a2,P.t2,5);
+ }else{
+  body=L(P.s,P.e2,7,.4)+L(P.e2,P.w2,6,.4)+L(P.p,P.k2,8,.4)+L(P.k2,P.a2,7,.4)+L(P.a2,P.t2,5,.4)+L(P.p,P.s,10)+L(P.p,P.k,8)+L(P.k,P.a,7)+L(P.a,P.t1,5)+L(P.s,P.e,7)+L(P.e,P.w,6);
+ }
+ const front=(def.props||[]).filter(q=>q.front).map(q=>figProp(q,P)).join('');
+ return `<line x1="0" y1="160" x2="240" y2="160" stroke="${FC.kit}" stroke-width="2" opacity=".5"/>${props}${body}<circle cx="${P.hd[0].toFixed(1)}" cy="${P.hd[1].toFixed(1)}" r="8.5" fill="${FC.ink}"/>${front}`;
+}
+/* poses. Angles in degrees. Torso o: 0 = upright, + leans forward (figure faces right).
+   Arms u (upper) f (fore) and legs t (thigh) s (shin): 0 = pointing straight down, + forward, 180 = up.
+   an = joint pinned at `at` (a ankle, w wrist, p hip, k knee, s shoulder, e elbow). Second limbs (u2 f2 t2 s2) drawn faint. */
+const FST={t:0,s:0,o:0,u:0,f:0};
+const FP=(o)=>{const r={...FST,...o};if(r.s===undefined)r.s=0;for(const [a,b] of [['t2','t'],['s2','s'],['u2','u'],['f2','f']])if(r[a]===undefined)r[a]=r[b];if(r.ft2===undefined)r.ft2=r.ft||0;if(r.ft===undefined)r.ft=0;if(r.n===undefined)r.n=0;return r};
+const FBENCH={k:'bench',x:62,y:124,w:116};
+const FIG={
+ squat:{a:FP({o:4,u:-55,f:165}),b:FP({t:78,s:-38,o:42,u:-60,f:150}),props:[{k:'bb',at:'s',dx:-7,dy:1,r:14,front:1}]},
+ fsquat:{a:FP({u:70,f:-150}),b:FP({t:85,s:-38,o:18,u:80,f:-145}),props:[{k:'bb',at:'s',dx:9,dy:-1,front:1}]},
+ goblet:{a:FP({u:25,f:165}),b:FP({t:85,s:-38,o:25,u:40,f:170}),props:[{k:'db',at:'w',dx:3}]},
+ airsquat:{a:FP({u:80,f:80}),b:FP({t:82,s:-38,o:38,u:85,f:85})},
+ jumpsquat:{a:FP({t:80,s:-38,o:40,u:-30,f:-20}),b:FP({u:-20,f:-10,ft:50,at:[120,132]})},
+ pistol:{a:FP({t2:25,s2:25,u:80,f:80}),b:FP({t:88,s:-42,o:38,u:85,f:85,t2:88,s2:88})},
+ shrimp:{a:FP({t2:-5,s2:-95,u:70,f:70,u2:-30,f2:-30}),b:FP({t:80,s:-35,o:40,t2:30,s2:-90,u:85,f:85,u2:-40,f2:-40})},
+ lunge:{a:FP({t:12,s:12,t2:-12,s2:-12,ft2:30}),b:FP({t:80,s:-5,o:4,t2:-8,s2:-92,ft2:70}),props:[{k:'db',at:'w'}]},
+ bss:{a:FP({t:15,s:10,t2:-20,s2:-110}),b:FP({t:82,s:-6,o:10,t2:5,s2:-115}),props:[{k:'db',at:'w'},{k:'bench',x:20,y:118,w:44}]},
+ stepup:{a:FP({t:75,s:-5,o:20,t2:-10,s2:-10,at:[150,132]}),b:FP({t:0,s:0,t2:-5,s2:-70,at:[150,132]}),props:[{k:'box',x:128,y:138,w:60},{k:'db',at:'w'}]},
+ legpress:{a:FP({an:'p',at:[92,118],o:-55,t:150,s:40,u:-40,f:-10}),b:FP({an:'p',at:[92,118],o:-55,t:112,s:112,u:-40,f:-10}),props:[{k:'line',x1:40,y1:70,x2:96,y2:126,w:7},{k:'seat',x:70,y:126,w:46}]},
+ hack:{a:FP({o:-15,u:-20,f:150}),b:FP({t:80,s:-35,o:-5,u:-20,f:150}),props:[{k:'line',x1:70,y1:20,x2:110,y2:150,w:6}]},
+ legext:{a:FP({an:'p',at:[110,112],t:90,s:0,u:-10,f:30}),b:FP({an:'p',at:[110,112],t:90,s:85,u:-10,f:30}),props:[{k:'seat',x:80,y:118,w:50},{k:'line',x1:84,y1:50,x2:84,y2:118,w:7}]},
+ legcurl:{a:FP({an:'p',at:[118,112],o:92,t:-90,s:-90,u:-170,f:170}),b:FP({an:'p',at:[118,112],o:92,t:-90,s:-205,u:-170,f:170}),props:[{k:'bench',x:50,y:120,w:140}]},
+ scalf:{a:FP({an:'p',at:[95,108],t:90,s:0}),b:FP({an:'p',at:[95,100],t:85,s:0,ft:30}),props:[{k:'seat',x:72,y:114,w:46}]},
+ calf:{a:FP({u:5,f:5}),b:FP({u:5,f:5,ft:40,at:[120,144]})},
+ sscalf:{a:FP({t2:30,s2:-60,u:30,f:60}),b:FP({t2:30,s2:-60,u:30,f:60,ft:40,at:[120,144]}),props:[{k:'wall',x:170}]},
+ hinge:{a:FP(),b:FP({t:8,s:4,o:78,u:0,f:0}),props:[{k:'bb',at:'w',front:1}]},
+ dbrdl:{a:FP(),b:FP({t:8,s:4,o:78,u:0,f:0}),props:[{k:'db',at:'w'}]},
+ deadlift:{a:FP({t:62,s:-25,o:58}),b:FP(),props:[{k:'bb',at:'w',dy:0,front:1}]},
+ kbswing:{a:FP({t:25,s:-12,o:70,u:-25,f:-25}),b:FP({u:90,f:90}),props:[{k:'kb',at:'w'}]},
+ backext:{a:FP({an:'p',at:[112,98],o:165,t:-50,s:-50,u:120,f:-150}),b:FP({an:'p',at:[112,98],o:50,t:-50,s:-50,u:120,f:-150}),props:[{k:'pad',x:100,y:100,w:22,h:12},{k:'line',x1:110,y1:112,x2:110,y2:160,w:4}]},
+ hipthrust:{a:FP({at:[152,154],t:135,s:-25,o:-55,u:30,f:80}),b:FP({at:[152,154],t:95,s:-5,o:-95,u:20,f:110}),props:[{k:'bench',x:40,y:110,w:46},{k:'bb',at:'p',dy:-12,front:1}]},
+ bridge:{a:FP({an:'s',at:[80,150],t:140,s:-30,o:-92,u:-90,f:-90}),b:FP({an:'s',at:[80,150],t:110,s:-10,o:-115,u:-90,f:-90})},
+ bench:{a:FP({an:'p',at:[96,117],o:90,t:-88,s:2,u:180,f:180}),b:FP({an:'p',at:[96,117],o:90,t:-88,s:2,u:-70,f:175}),props:[FBENCH,{k:'bb',at:'w',front:1}]},
+ dbbench:{a:FP({an:'p',at:[96,117],o:90,t:-88,s:2,u:180,f:180}),b:FP({an:'p',at:[96,117],o:90,t:-88,s:2,u:-70,f:175}),props:[FBENCH,{k:'db',at:'w',front:1}]},
+ incbench:{a:FP({an:'p',at:[96,120],o:55,t:-75,s:0,u:165,f:165}),b:FP({an:'p',at:[96,120],o:55,t:-75,s:0,u:-80,f:160}),props:[{k:'line',x1:90,y1:126,x2:142,y2:84,w:7},{k:'seat',x:76,y:124,w:30},{k:'bb',at:'w',front:1}]},
+ incdb:{a:FP({an:'p',at:[96,120],o:55,t:-75,s:0,u:165,f:165}),b:FP({an:'p',at:[96,120],o:55,t:-75,s:0,u:-80,f:160}),props:[{k:'line',x1:90,y1:126,x2:142,y2:84,w:7},{k:'seat',x:76,y:124,w:30},{k:'db',at:'w',front:1}]},
+ skull:{a:FP({an:'p',at:[96,117],o:90,t:-88,s:2,u:172,f:172}),b:FP({an:'p',at:[96,117],o:90,t:-88,s:2,u:168,f:60}),props:[FBENCH,{k:'bb',at:'w',r:12,front:1}]},
+ fly:{a:FP({v:'front',u:100,f:95}),b:FP({v:'front',u:30,f:-10}),props:[{k:'cable',at:'w',to:[230,40]},{k:'cable',at:'w2',to:[10,40]}]},
+ pecdeck:{a:FP({v:'front',u:90,f:170}),b:FP({v:'front',u:40,f:120}),props:[{k:'seat',x:100,y:84,w:40}]},
+ ohp:{a:FP({u:60,f:-170}),b:FP({u:175,f:178}),props:[{k:'bb',at:'w',front:1}]},
+ dbohp:{a:FP({v:'front',u:90,f:180}),b:FP({v:'front',u:165,f:175}),props:[{k:'db',at:'w'},{k:'db',at:'w2'}]},
+ latraise:{a:FP({v:'front',u:12,f:12}),b:FP({v:'front',u:85,f:85}),props:[{k:'db',at:'w'},{k:'db',at:'w2'}]},
+ rdelt:{a:FP({v:'front',u:12,f:12,o:0}),b:FP({v:'front',u:80,f:80}),props:[{k:'db',at:'w'},{k:'db',at:'w2'}]},
+ facepull:{a:FP({u:85,f:85}),b:FP({u:-75,f:160}),props:[{k:'cable',at:'w',to:[225,44],post:1}]},
+ shrug:{a:FP(),b:FP({at:[120,152]}),props:[{k:'db',at:'w'}]},
+ pushdown:{a:FP({u:8,f:150}),b:FP({u:8,f:5}),props:[{k:'cable',at:'w',to:[150,6],post:1}]},
+ ohtri:{a:FP({o:15,u:165,f:20}),b:FP({o:15,u:165,f:170}),props:[{k:'cable',at:'w',to:[40,150],post:0}]},
+ curl:{a:FP({u:5,f:5}),b:FP({u:8,f:160}),props:[{k:'db',at:'w'}]},
+ bbcurl:{a:FP({u:5,f:5}),b:FP({u:8,f:160}),props:[{k:'bb',at:'w',r:14,front:1}]},
+ preacher:{a:FP({an:'p',at:[100,114],t:90,s:0,o:15,u:45,f:80}),b:FP({an:'p',at:[100,114],t:90,s:0,o:15,u:45,f:175}),props:[{k:'line',x1:118,y1:74,x2:150,y2:108,w:8},{k:'seat',x:80,y:120,w:40},{k:'db',at:'w'}]},
+ wristcurl:{a:FP({an:'p',at:[100,114],t:90,s:0,o:35,u:40,f:90}),b:FP({an:'p',at:[100,114],t:90,s:0,o:35,u:40,f:110}),props:[{k:'seat',x:80,y:120,w:40},{k:'db',at:'w'}]},
+ row:{a:FP({t:18,s:6,o:65}),b:FP({t:18,s:6,o:65,u:-105,f:-5}),props:[{k:'bb',at:'w',front:1}]},
+ dbrow:{a:FP({t:15,s:5,o:78,u2:20,f2:20}),b:FP({t:15,s:5,o:78,u:-105,f:-5,u2:20,f2:20}),props:[{k:'db',at:'w'},{k:'bench',x:150,y:118,w:50}]},
+ cablerow:{a:FP({an:'p',at:[90,140],t:96,s:80,o:15,u:90,f:90}),b:FP({an:'p',at:[90,140],t:96,s:80,o:-5,u:-45,f:80}),props:[{k:'cable',at:'w',to:[215,128],post:1}]},
+ latpd:{a:FP({an:'p',at:[110,116],t:90,s:0,o:-10,u:172,f:175}),b:FP({an:'p',at:[110,116],t:90,s:0,o:-15,u:-15,f:165}),props:[{k:'seat',x:88,y:122,w:44},{k:'cable',at:'w',to:[112,4]}]},
+ pullup:{a:FP({an:'w',at:[124,8],u:178,f:180,t:5,s:-15}),b:FP({an:'w',at:[124,8],u:-25,f:170,o:-8,t:5,s:-25}),props:[{k:'bar',x:124,y:8}]},
+ archerpull:{a:FP({an:'w',at:[124,8],u:178,f:180,t:5,s:-15}),b:FP({an:'w',at:[124,8],u:-25,f:170,o:-8,t:5,s:-25}),props:[{k:'bar',x:124,y:8}]},
+ muscleup:{a:FP({an:'w',at:[124,70],u:-25,f:170,o:-8,t:5,s:-25}),b:FP({an:'w',at:[124,70],u:-5,f:-5,o:8,t:5,s:-5}),props:[{k:'bar',x:124,y:70}]},
+ hang:{a:FP({an:'w',at:[124,8],u:178,f:180,s:-10}),props:[{k:'bar',x:124,y:8}]},
+ scappull:{a:FP({an:'w',at:[124,8],u:178,f:180,s:-10}),b:FP({an:'w',at:[124,4],u:172,f:178,o:-6,s:-10}),props:[{k:'bar',x:124,y:8}]},
+ legraise:{a:FP({an:'w',at:[124,8],u:178,f:180}),b:FP({an:'w',at:[124,8],u:178,f:180,o:-10,t:100,s:100}),props:[{k:'bar',x:124,y:8}]},
+ t2b:{a:FP({an:'w',at:[124,8],u:178,f:180}),b:FP({an:'w',at:[124,8],u:160,f:165,o:-35,t:160,s:165}),props:[{k:'bar',x:124,y:8}]},
+ skincat:{a:FP({an:'w',at:[124,20],u:178,f:180}),b:FP({an:'w',at:[124,20],u:178,f:180,o:-155,t:-150,s:-150}),props:[{k:'rings',at:'w'}]},
+ fl:{a:FP({an:'w',at:[150,8],u:178,f:180}),b:FP({an:'w',at:[150,8],u:150,f:150,o:90,t:-90,s:-90}),props:[{k:'bar',x:150,y:8}]},
+ tuckfl:{a:FP({an:'w',at:[150,8],u:178,f:180}),b:FP({an:'w',at:[150,8],u:150,f:150,o:90,t:135,s:-80}),props:[{k:'bar',x:150,y:8}]},
+ advtuckfl:{a:FP({an:'w',at:[150,8],u:178,f:180}),b:FP({an:'w',at:[150,8],u:150,f:150,o:90,t:0,s:-90}),props:[{k:'bar',x:150,y:8}]},
+ olfl:{a:FP({an:'w',at:[150,8],u:178,f:180}),b:FP({an:'w',at:[150,8],u:150,f:150,o:90,t:-90,s:-90,t2:135,s2:-80}),props:[{k:'bar',x:150,y:8}]},
+ bl:{a:FP({an:'w',at:[130,30],u:178,f:180}),b:FP({an:'w',at:[130,30],u:-150,f:-150,o:90,t:-90,s:-90}),props:[{k:'rings',at:'w'}]},
+ tuckbl:{a:FP({an:'w',at:[130,30],u:178,f:180}),b:FP({an:'w',at:[130,30],u:-150,f:-150,o:90,t:45,s:-80}),props:[{k:'rings',at:'w'}]},
+ advtuckbl:{a:FP({an:'w',at:[130,30],u:178,f:180}),b:FP({an:'w',at:[130,30],u:-150,f:-150,o:90,t:0,s:-90}),props:[{k:'rings',at:'w'}]},
+ planche:{a:FP({an:'w',at:[130,156],u:-25,f:-25,o:80,t:-100,s:-100}),b:FP({an:'w',at:[130,156],u:-35,f:-35,o:90,t:-90,s:-90}),props:[]},
+ tuckpl:{a:FP({an:'w',at:[130,156],u:-20,f:-20,o:110,t:40,s:-60}),b:FP({an:'w',at:[130,156],u:-30,f:-30,o:92,t:40,s:-120}),props:[]},
+ advtuckpl:{a:FP({an:'w',at:[130,156],u:-20,f:-20,o:110,t:-20,s:-120}),b:FP({an:'w',at:[130,156],u:-32,f:-32,o:92,t:-40,s:-150}),props:[]},
+ plean:{a:FP({an:'w',at:[150,156],o:66,t:-66,s:-66,u:0,f:0}),b:FP({an:'w',at:[150,156],o:70,t:-70,s:-70,u:-28,f:-28})},
+ crow:{a:FP({an:'w',at:[140,156],o:125,t:55,s:-150,u:0,f:0}),props:[]},
+ lsit:{a:FP({an:'w',at:[124,152],o:0,t:90,s:90,u:0,f:0}),props:[{k:'pbars',x:124,y:150}]},
+ vsit:{a:FP({an:'w',at:[124,152],o:-25,t:135,s:135,u:-10,f:-10}),props:[{k:'pbars',x:118,y:150}]},
+ handstand:{a:FP({an:'w',at:[120,156],o:180,t:180,s:180,u:0,f:0}),props:[]},
+ wallhs:{a:FP({an:'w',at:[124,156],o:188,t:188,s:188,u:4,f:4}),props:[{k:'wall',x:96}]},
+ hspu:{a:FP({an:'w',at:[124,156],o:188,t:188,s:188,u:4,f:4}),b:FP({an:'w',at:[124,156],o:188,t:188,s:188,u:-65,f:10}),props:[{k:'wall',x:96}]},
+ pike:{a:FP({an:'w',at:[156,156],o:135,t:-40,s:-40,u:-5,f:-5}),b:FP({an:'w',at:[156,156],o:135,t:-40,s:-40,u:-70,f:-5}),props:[]},
+ epike:{a:FP({an:'w',at:[160,156],o:150,t:-80,s:-80,u:-5,f:-5}),b:FP({an:'w',at:[160,156],o:150,t:-80,s:-80,u:-75,f:-5}),props:[{k:'box',x:40,y:116,w:46}]},
+ dip:{a:FP({an:'w',at:[122,92],u:0,f:0,t:5,s:-70}),b:FP({an:'w',at:[122,92],u:-75,f:5,o:20,t:15,s:-70}),props:[{k:'pbars',x:122,y:92}]},
+ ringdip:{a:FP({an:'w',at:[122,92],u:0,f:0,t:5,s:-70}),b:FP({an:'w',at:[122,92],u:-75,f:5,o:20,t:15,s:-70}),props:[{k:'rings',at:'w'}]},
+ pushup:{a:FP({an:'w',at:[150,156],o:66,t:-66,s:-66,u:0,f:0}),b:FP({an:'w',at:[150,156],o:80,t:-80,s:-80,u:-115,f:8})},
+ declinepu:{a:FP({an:'w',at:[160,156],o:98,t:-98,s:-98,u:0,f:0}),b:FP({an:'w',at:[160,156],o:104,t:-104,s:-104,u:-110,f:8}),props:[{k:'box',x:30,y:118,w:44}]},
+ archerpu:{a:FP({an:'w',at:[150,156],o:66,t:-66,s:-66,u:0,f:0,u2:30,f2:30}),b:FP({an:'w',at:[150,156],o:80,t:-80,s:-80,u:-115,f:8,u2:40,f2:40})},
+ oapu:{a:FP({an:'w',at:[150,156],o:66,t:-66,s:-66,u:0,f:0,u2:-150,f2:-160}),b:FP({an:'w',at:[150,156],o:78,t:-78,s:-78,u:-110,f:8,u2:-150,f2:-160})},
+ burpee:{a:FP({u:-20,f:-20}),b:FP({an:'w',at:[150,156],o:66,t:-66,s:-66,u:0,f:0})},
+ plank:{a:FP({an:'e',at:[150,152],o:78,t:-78,s:-78,u:0,f:90})},
+ sideplank:{a:FP({an:'e',at:[150,152],o:70,t:-70,s:-70,u:0,f:90,u2:180,f2:180})},
+ hollow:{a:FP({an:'p',at:[120,152],o:72,t:-110,s:-110,u:110,f:110})},
+ archhold:{a:FP({an:'p',at:[120,154],o:76,t:-104,s:-104,u:110,f:110,n:15})},
+ deadbug:{a:FP({an:'p',at:[120,154],o:90,t:180,s:90,u:180,f:180}),b:FP({an:'p',at:[120,154],o:90,t:180,s:90,t2:-80,s2:-80,u:180,f:180,u2:90,f2:95})},
+ crunch:{a:FP({an:'k',at:[110,152],t:5,s:-90,o:15,u:150,f:-150}),b:FP({an:'k',at:[110,152],t:5,s:-90,o:85,u:150,f:-150}),props:[{k:'cable',at:'w',to:[116,6]}]},
+ abwheel:{a:FP({an:'k',at:[100,152],t:-5,s:-90,o:60,u:0,f:0}),b:FP({an:'k',at:[100,152],t:-50,s:-90,o:82,u:170,f:170}),props:[{k:'wheel',at:'w'}]},
+ pallof:{a:FP({u:15,f:165}),b:FP({u:90,f:90}),props:[{k:'cable',at:'w',to:[230,76],post:1}]},
+ farmer:{a:FP({t:20,s:10,t2:-20,s2:-25}),b:FP({t:-20,s:-25,t2:20,s2:10}),props:[{k:'db',at:'w'}]},
+ nordic:{a:FP({an:'k',at:[110,152],t:0,s:-90,o:0}),b:FP({an:'k',at:[110,152],t:-62,s:-90,o:62,u:60,f:60}),props:[{k:'pad',x:54,y:140,w:18,h:12}]},
+ abduct:{a:FP({v:'front',an:'p',at:[120,110],t:10,s:-10,u:15,f:15}),b:FP({v:'front',an:'p',at:[120,110],t:40,s:20,u:15,f:15}),props:[{k:'seat',x:96,y:116,w:48}]},
+ run:{a:FP({t:40,s:-10,t2:-30,s2:-80,o:12,u:-40,f:60,u2:40,f2:110,at:[130,154]}),b:FP({t:-30,s:-80,t2:40,s2:-10,o:12,u:40,f:110,u2:-40,f2:60,at:[120,154]})},
+ walk:{a:FP({t:22,s:10,t2:-18,s2:-22,u:-20,f:-10,u2:20,f2:30}),b:FP({t:-18,s:-22,t2:22,s2:10,u:20,f:30,u2:-20,f2:-10})},
+ cycle:{a:FP({an:'p',at:[112,98],o:45,t:70,s:-10,t2:30,s2:-30,u:60,f:60}),b:FP({an:'p',at:[112,98],o:45,t:30,s:-30,t2:70,s2:-10,u:60,f:60}),props:[{k:'bike'}]},
+ rowerg:{a:FP({an:'p',at:[84,144],o:30,t:150,s:40,u:90,f:90}),b:FP({an:'p',at:[84,144],o:-25,t:95,s:88,u:-40,f:85}),props:[{k:'line',x1:30,y1:152,x2:230,y2:152,w:5},{k:'cable',at:'w',to:[215,140]}]},
+ swim:{a:FP({an:'p',at:[120,118],o:90,t:-88,s:-80,u:180,f:180,u2:0,f2:-10,n:-10}),b:FP({an:'p',at:[120,118],o:90,t:-92,s:-100,u:0,f:-10,u2:180,f2:180,n:-10}),props:[{k:'water'}]},
+ stairs:{a:FP({t:70,s:-5,t2:-5,s2:-5,at:[140,128],u:30,f:30}),b:FP({t:10,s:0,t2:-10,s2:-80,at:[140,128],u:30,f:30}),props:[{k:'box',x:118,y:134,w:70},{k:'box',x:60,y:146,w:60}]},
+ jumprope:{a:FP({u:20,f:70,ft:30,at:[120,146]}),b:FP({u:20,f:70,ft:30,at:[120,154]}),props:[{k:'rope',x:120,y:86,rx:32,ry:78}]},
+ stretch:{a:FP({an:'p',at:[110,152],t:90,s:90,o:30,u:60,f:60}),b:FP({an:'p',at:[110,152],t:90,s:90,o:62,u:80,f:80})},
+ yoga:{a:FP({an:'w',at:[156,156],o:140,t:-40,s:-40,u:-40,f:-40})},
+ bridgehold:{a:FP({an:'p',at:[112,92],o:130,t:-30,s:-5,u:20,f:20,n:20})},
+ humanflag:{a:FP({v:'front',an:'w',at:[50,20],rot:-90,u:170,f:175,u2:15,f2:15}),props:[{k:'pole',x:44}]},
+};
+FIG.ausrow={a:FP({an:'w',at:[150,70],u:178,f:178,o:70,t:-70,s:-70}),b:FP({an:'w',at:[150,70],u:-70,f:150,o:72,t:-72,s:-72}),props:[{k:'bar',x:150,y:70}]};
+FIG.ringrow={a:FP({an:'w',at:[150,70],u:178,f:178,o:70,t:-70,s:-70}),b:FP({an:'w',at:[150,70],u:-70,f:150,o:72,t:-72,s:-72}),props:[{k:'rings',at:'w'}]};
+FIG.dragon={a:FP({an:'s',at:[160,148],o:100,t:-100,s:-100,u:-170,f:-170}),b:FP({an:'s',at:[160,148],o:140,t:-140,s:-140,u:-170,f:-170}),props:[{k:'bench',x:100,y:153,w:110}]};
+const EXFIG={bench:'bench',incbench:'incbench',dbbench:'dbbench',incdb:'incdb',fly:'fly',pecdeck:'pecdeck',dip:'dip',pushup:'pushup',ohp:'ohp',dbohp:'dbohp',latraise:'latraise',rdelt:'rdelt',facepull:'facepull',deadlift:'deadlift',pullup:'pullup',chinup:'pullup',latpd:'latpd',row:'row',dbrow:'dbrow',cablerow:'cablerow',tbar:'row',shrug:'shrug',backext:'backext',curl:'curl',bbcurl:'bbcurl',hammer:'curl',preacher:'preacher',pushdown:'pushdown',skull:'skull',ohtri:'ohtri',cgbench:'bench',squat:'squat',fsquat:'fsquat',goblet:'goblet',hack:'hack',legpress:'legpress',lunge:'lunge',bss:'bss',stepup:'stepup',legext:'legext',rdl:'hinge',dbrdl:'dbrdl',legcurl:'legcurl',nordic:'nordic',hipthrust:'hipthrust',bridge:'bridge',abduct:'abduct',calf:'calf',scalf:'scalf',sscalf:'sscalf',plank:'plank',sideplank:'sideplank',crunch:'crunch',legraise:'legraise',abwheel:'abwheel',pallof:'pallof',deadbug:'deadbug',kbswing:'kbswing',farmer:'farmer',wristcurl:'wristcurl',burpee:'burpee',run:'run',treadmill:'run',cycle:'cycle',rowerg:'rowerg',walk:'walk',swim:'swim',stairs:'stairs',elliptical:'walk',jumprope:'jumprope',stretch:'stretch',yoga:'yoga',airsquat:'airsquat',pistol:'pistol',shrimp:'shrimp',jumpsquat:'jumpsquat',wallsit:'wallsit',diamond:'pushup',declinepu:'declinepu',archerpu:'archerpu',ppp:'plean',oapu:'oapu',pike:'pike',epike:'epike',hspu:'hspu',wallhs:'wallhs',hs:'handstand',crow:'crow',ringdip:'ringdip',bardip:'dip',deadhang:'hang',scappull:'scappull',ausrow:'ausrow',ringrow:'ringrow',archerpull:'archerpull',typewriter:'archerpull',muscleup:'muscleup',ringmu:'muscleup',t2b:'t2b',hollow:'hollow',archhold:'archhold',lsit:'lsit',vsit:'vsit',dragon:'dragon',tuckfl:'tuckfl',advtuckfl:'advtuckfl',olfl:'olfl',straddlefl:'fl',fl:'fl',skincat:'skincat',tuckbl:'tuckbl',advtuckbl:'advtuckbl',straddlebl:'bl',bl:'bl',plean:'plean',tuckpl:'tuckpl',advtuckpl:'advtuckpl',straddlepl:'planche',planche:'planche',humanflag:'humanflag',bridgehold:'bridgehold'};
+FIG.wallsit={a:FP({an:'a',at:[150,154],t:90,s:0,o:0,u:5,f:5}),props:[{k:'wall',x:112}]};
+
+/* ---------- how-to guides: steps|...~key cue~common mistake ---------- */
+const GUIDE={
+bench:'Lie on the bench with your eyes under the bar and feet flat on the floor.|Grip a little wider than shoulder width, squeeze your shoulder blades together and unrack the bar.|Lower it under control to your lower chest, elbows about 45° from your body.|Press back up until your arms are straight, bar over your shoulders.~Keep your shoulder blades pinned back and down the whole set.~Bouncing the bar off your chest or flaring elbows straight out to the sides.',
+incbench:'Set the bench to about 30–45° and lie back with feet flat.|Grip slightly wider than shoulders and unrack.|Lower the bar to your upper chest, just below the collarbones.|Press up and slightly back until it is over your shoulders.~A low incline (30°) keeps it a chest exercise rather than a shoulder one.~Setting the bench too steep, which turns it into a shoulder press.',
+dbbench:'Sit on the bench with dumbbells on your thighs, then lie back and bring them to your chest.|Start with arms straight over your chest, palms facing your feet.|Lower until the dumbbells are level with your chest, elbows at about 45°.|Press back up, bringing them close together at the top.~Each arm works on its own, so keep the dumbbells level.~Lowering so far that your shoulders roll forward and lose tension.',
+incdb:'Set the bench to 30–45° and kick the dumbbells up to your shoulders as you lie back.|Press them up over your upper chest.|Lower slowly to the sides of your upper chest.|Press up again, keeping your shoulder blades back.~Think of pushing your upper chest up to meet the weights.~Letting the dumbbells drift too far out wide.',
+fly:'Set both cable pulleys at shoulder height and hold a handle in each hand.|Step forward with a slight lean and a soft bend in your elbows.|Bring your hands together in a wide hugging arc in front of your chest.|Let them return slowly until you feel a stretch across your chest.~Keep the same small bend in your elbows throughout; it is a hug, not a press.~Bending the elbows more as you go, which turns it into a press.',
+pecdeck:'Adjust the seat so the handles are at chest height and sit with your back flat on the pad.|Hold the handles with a slight bend in your elbows.|Squeeze your arms together in front of you.|Return slowly until you feel a stretch, without letting the weights touch.~Lead with your elbows and squeeze your chest at the middle.~Letting the stack slam between reps.',
+dip:'Grip parallel bars and jump or step up to straight arms.|Lean forward slightly and bend your knees behind you.|Lower until your upper arms are about parallel to the floor.|Push back up to straight arms.~Stay leaning forward for chest, more upright for triceps.~Dropping too deep too soon and straining the front of the shoulders.',
+pushup:'Start in a high plank, hands just wider than shoulders, body in a straight line.|Brace your stomach and squeeze your glutes.|Lower your chest towards the floor, elbows about 45° from your body.|Push the floor away back to straight arms.~Move as one solid piece, from head to heels.~Letting your hips sag or pike up. Easier: hands on a bench.',
+ohp:'Stand with the bar on the front of your shoulders, hands just outside shoulder width.|Squeeze your glutes and brace your stomach.|Press the bar straight up, moving your head back slightly to let it pass.|Finish with the bar over the middle of your feet and your head through.~Keep your ribs down; do not lean back to finish the rep.~Arching the lower back to push the weight up.',
+dbohp:'Sit or stand with a dumbbell at each shoulder, palms facing forward.|Brace your stomach.|Press both dumbbells up until your arms are straight overhead.|Lower slowly back to your shoulders.~Press up and slightly in, so the dumbbells finish over your head.~Arching your back as the set gets hard.',
+latraise:'Stand with a light dumbbell in each hand by your sides.|With a slight bend in your elbows, raise your arms out to the sides.|Stop at shoulder height, leading with your elbows.|Lower slowly.~Imagine pushing the dumbbells out to the walls, not up.~Going too heavy and swinging the body.',
+rdelt:'Hold light dumbbells and hinge forward until your chest is nearly parallel to the floor.|Let your arms hang below you with a slight bend in the elbows.|Raise your arms out to the sides, squeezing the backs of your shoulders.|Lower slowly.~Keep your neck neutral and your shoulders away from your ears.~Using your back muscles by pulling your shoulder blades hard together.',
+facepull:'Set a rope on a cable at face height and hold an end in each hand, thumbs towards you.|Step back so your arms are straight in front of you.|Pull the rope towards your face, spreading your hands apart and elbows high.|Pause, then return slowly.~Finish with your hands beside your ears, like a double-biceps pose.~Pulling to your chest with elbows low, which turns it into a row.',
+deadlift:'Stand with the bar over the middle of your feet, feet about hip width.|Hinge down and grip the bar just outside your legs, shins touching it.|Brace, flatten your back and pull the slack out of the bar.|Push the floor away and stand up tall, keeping the bar against your legs.|Lower by pushing your hips back, then bending your knees once the bar passes them.~Keep the bar touching your legs all the way.~Rounding your lower back or letting the bar drift forward.',
+pullup:'Hang from a bar with hands just wider than shoulders, palms facing away.|Pull your shoulders down and back to start.|Pull until your chin clears the bar, driving your elbows down.|Lower under control to straight arms.~Think of pulling your elbows into your back pockets.~Half reps with kipping. Easier: use a band or do slow lowering only.',
+chinup:'Hang from a bar with hands shoulder width apart, palms facing you.|Brace your stomach and keep your legs still.|Pull until your chin is over the bar.|Lower slowly to straight arms.~Palms facing you brings your biceps in more than a pull-up.~Swinging to get over the bar.',
+latpd:'Sit with your thighs under the pads and grip the bar wider than your shoulders.|Lean back slightly and lift your chest.|Pull the bar down to your upper chest, elbows going down and back.|Let it rise slowly until your arms are straight.~Lead with your elbows, not your hands.~Pulling the bar behind your neck or leaning far back to yank it.',
+row:'Hold a barbell and hinge forward until your back is at about 45° or lower.|Let the bar hang at arm\'s length, back flat.|Pull it to your lower ribs, squeezing your shoulder blades together.|Lower it with control.~Keep your torso still; only your arms move.~Standing more upright as the set goes on.',
+dbrow:'Put one knee and hand on a bench, back flat, dumbbell in the other hand.|Let the arm hang straight down.|Pull the dumbbell to your hip, elbow close to your side.|Lower until the arm is straight.~Pull towards your hip, not your shoulder.~Twisting the torso to lift a heavier weight.',
+cablerow:'Sit with feet on the platform and knees slightly bent, holding the handle.|Sit tall with arms straight in front.|Pull the handle to your stomach, squeezing your shoulder blades together.|Let your arms straighten slowly without rounding forward.~Chest up and proud at the end of every rep.~Rocking back and forth to move the weight.',
+tbar:'Straddle the bar and hold the handle, hinging forward with a flat back.|Let your arms hang straight.|Row the weight to your chest, elbows back.|Lower under control.~Keep your chest over the bar and your back flat.~Jerking the weight with your legs and lower back.',
+shrug:'Stand holding heavy dumbbells by your sides.|Lift your shoulders straight up towards your ears.|Hold for a second at the top.|Lower slowly.~Straight up and down; no rolling.~Rolling the shoulders, which adds nothing but strain.',
+backext:'Set the pad just below your hips and hook your ankles under the rollers.|Cross your arms on your chest and let your upper body hang down.|Raise up until your body forms a straight line.|Lower slowly.~Stop at a straight line; do not over-arch at the top.~Swinging up fast and hyperextending the lower back.',
+curl:'Stand with a dumbbell in each hand, palms facing forward.|Keep your elbows pinned to your sides.|Curl the weights up to your shoulders.|Lower slowly to straight arms.~Only your forearms move; elbows stay still.~Swinging the body or letting elbows drift forward.',
+bbcurl:'Stand holding a barbell with an underhand grip at shoulder width.|Elbows at your sides.|Curl the bar up to your chest.|Lower slowly all the way down.~Squeeze at the top for a moment.~Leaning back to swing the bar up.',
+hammer:'Hold dumbbells by your sides with palms facing each other.|Keep your elbows at your sides.|Curl the weights up, keeping palms facing in.|Lower slowly.~Thumbs stay pointing up the whole time.~Rushing the lowering half of the rep.',
+preacher:'Sit at the preacher bench with your upper arms flat on the pad.|Hold the weight with arms nearly straight.|Curl it up towards your shoulders.|Lower slowly until arms are almost straight.~Keep your armpits tight to the top of the pad.~Dropping fast to the bottom, which stresses the elbow.',
+pushdown:'Stand at a high cable with a bar or rope, elbows at your sides.|Start with forearms just above parallel.|Push down until your arms are straight.|Let them rise slowly, keeping elbows still.~Elbows glued to your sides.~Leaning over the weight and using your body weight.',
+skull:'Lie on a bench holding a bar or dumbbells straight up over your shoulders.|Keeping upper arms still, bend your elbows to lower the weight towards your forehead.|Stop just above your head.|Straighten your arms back up.~Upper arms point at the ceiling and do not move.~Letting the elbows flare out wide.',
+ohtri:'Face away from a cable or hold a dumbbell overhead with both hands.|Start with arms straight up.|Lower the weight behind your head by bending only your elbows.|Straighten your arms back up.~Keep elbows pointing forward, close to your head.~Arching the lower back.',
+cgbench:'Lie on the bench and grip the bar about shoulder width.|Unrack and hold it over your shoulders.|Lower to your lower chest with elbows close to your sides.|Press back up.~Narrow grip, not too narrow; your wrists stay straight.~Gripping so close the wrists bend.',
+squat:'Set the bar on your upper back, not your neck, and step out with feet about shoulder width.|Brace your stomach and take a breath.|Sit down and back between your hips, knees following your toes.|Go to at least thighs parallel, then stand up driving through your whole foot.~Knees out, chest up.~Heels lifting or knees caving inwards.',
+fsquat:'Hold the bar on the front of your shoulders, elbows high, fingertips under the bar.|Stand with feet shoulder width.|Squat down, keeping your torso upright and elbows up.|Stand back up.~Elbows high stops the bar rolling forward.~Elbows dropping, which tips you forward.',
+goblet:'Hold a dumbbell vertically at your chest with both hands.|Stand with feet a little wider than hips.|Squat down between your heels, elbows inside your knees.|Stand back up.~Keep the weight touching your chest.~Leaning forward and letting the heels lift.',
+hack:'Stand on the platform with your back against the pad and shoulders under the pads.|Release the safety.|Bend your knees to lower until your thighs are about parallel.|Push back up without locking your knees hard.~Feet lower on the platform for quads, higher for glutes.~Lowering only a few centimetres.',
+legpress:'Sit with your back flat and feet shoulder width on the platform.|Release the safety and lower the platform by bending your knees.|Stop when your knees are near your chest without your lower back lifting.|Press back up, stopping just short of locking out.~Push through your whole foot.~Letting the lower back peel off the seat at the bottom.',
+lunge:'Stand tall with dumbbells by your sides.|Take a long step forward.|Lower until your back knee nearly touches the floor.|Push through your front foot and bring the back leg forward into the next step.~Front knee tracks over your toes; torso tall.~Short steps that put all the strain on the knee.',
+bss:'Stand a stride in front of a bench and rest the top of your back foot on it.|Hold dumbbells by your sides.|Lower straight down until your front thigh is about parallel.|Push up through your front foot.~Most of your weight is on the front leg.~Standing too close to the bench, which crams the front knee.',
+stepup:'Stand facing a box or bench at about knee height.|Place one whole foot on top.|Drive through that foot to stand up on the box.|Step down slowly with the other leg.~Push with the top leg, not off the bottom one.~Bouncing off the back foot.',
+legext:'Sit with your back against the pad and the roller on your lower shins.|Hold the handles.|Straighten your legs fully.|Lower slowly.~Pause and squeeze at the top.~Swinging the weight up and dropping it.',
+rdl:'Stand holding the bar at hip height, feet hip width.|Soften your knees and push your hips back.|Slide the bar down your thighs until you feel a strong hamstring stretch, back flat.|Drive your hips forward to stand up.~Hips back, not down; this is a hinge, not a squat.~Rounding the back to reach lower.',
+dbrdl:'Hold a dumbbell in each hand in front of your thighs.|Soften your knees and push your hips back.|Lower the dumbbells along your legs until you feel the hamstring stretch.|Squeeze your glutes to stand up.~Keep the dumbbells close to your legs.~Bending the knees so much it becomes a squat.',
+legcurl:'Lie face down with the pad just above your heels.|Hold the handles and keep hips pressed down.|Curl your heels towards your bottom.|Lower slowly.~Keep your hips down on the pad.~Hips lifting to help the curl.',
+nordic:'Kneel on a pad with your ankles anchored under something solid.|Keep a straight line from knees to head.|Lower yourself forward as slowly as you can.|Catch yourself with your hands, then push back up.~The slow lowering is the exercise.~Bending at the hips to make it easier.',
+hipthrust:'Sit with your upper back against a bench and a padded bar over your hips.|Plant your feet flat, about hip width.|Drive through your heels to lift your hips until your body is flat from shoulders to knees.|Lower slowly.~Tuck your chin and keep ribs down at the top.~Arching the lower back instead of squeezing the glutes.',
+bridge:'Lie on your back with knees bent and feet flat near your bottom.|Press your lower back into the floor.|Drive through your heels to lift your hips.|Squeeze your glutes at the top, then lower.~Push through your heels, not your toes.~Over-arching your back at the top.',
+abduct:'Sit in the machine with your back against the pad and the pads on the outside of your knees.|Hold the handles.|Push your knees outward as far as you can.|Return slowly.~Lean forward slightly to feel it more in the glutes.~Letting the weights slam together.',
+calf:'Stand with the balls of your feet on a step or the machine platform.|Let your heels drop below the step.|Rise up onto your toes as high as you can.|Lower slowly to a full stretch.~Pause at the top and at the bottom.~Bouncing through short reps.',
+scalf:'Sit with the pad on your thighs and the balls of your feet on the platform.|Drop your heels.|Raise your heels as high as possible.|Lower slowly.~Seated calf raises target the lower calf muscle.~Rushing the stretch at the bottom.',
+sscalf:'Stand on one foot on a step, holding a wall for balance.|Let your heel drop below the step.|Rise up onto your toes.|Lower slowly and repeat, then switch legs.~Go slow; full range beats speed.~Pushing up with the hands on the wall.',
+plank:'Rest on your forearms with elbows under your shoulders.|Step your feet back so your body is a straight line.|Brace your stomach and squeeze your glutes.|Hold, breathing normally.~Imagine pulling your elbows towards your toes.~Hips sagging or piking up.',
+sideplank:'Lie on your side with your elbow under your shoulder.|Stack your feet or stagger them.|Lift your hips so your body forms a straight line.|Hold, then switch sides.~Push the floor away with your forearm.~Letting the hips drop towards the floor.',
+crunch:'Kneel facing a high cable with a rope held beside your head.|Keep your hips still.|Curl your chest down towards your knees by rounding your spine.|Return slowly.~Bring your ribs to your hips; do not just bow from the hips.~Sitting back on your heels to pull with your body weight.',
+legraise:'Hang from a bar with straight arms.|Brace and stop any swinging.|Raise your legs until they are level with your hips or higher.|Lower slowly.~Tilt your pelvis up at the top.~Swinging the legs up with momentum. Easier: bend your knees.',
+abwheel:'Kneel holding the wheel under your shoulders.|Brace your stomach and tuck your pelvis.|Roll forward as far as you can without your back arching.|Pull back to the start using your abs.~Keep a slight hollow in your back the whole time.~Letting the lower back sag at the far end.',
+pallof:'Stand side-on to a cable at chest height, holding the handle at your chest.|Step away so the cable is tight.|Press the handle straight out in front of you.|Hold, resist the twist, and bring it back.~Your body should not rotate at all.~Standing too close for any tension.',
+deadbug:'Lie on your back with arms pointing at the ceiling and knees bent at 90°.|Press your lower back into the floor.|Slowly lower one arm overhead and the opposite leg towards the floor.|Return and swap sides.~Lower back stays glued to the floor.~Moving too fast and arching.',
+kbswing:'Stand with feet wider than hips and the kettlebell slightly in front of you.|Hinge and hike the bell back between your legs.|Snap your hips forward to swing it to chest height.|Let it fall back and hinge again.~The power comes from your hips; arms just guide it.~Squatting the swing or lifting with the arms.',
+farmer:'Pick up heavy dumbbells, one in each hand.|Stand tall with shoulders back.|Walk with short, controlled steps.|Put the weights down when your grip or posture goes.~Tall posture, tight grip.~Leaning to one side.',
+wristcurl:'Sit with your forearms on your thighs or a bench, wrists over the edge, palms up.|Let the dumbbell roll down to your fingers.|Curl your wrist up as far as possible.|Lower slowly.~Small movement, slow tempo.~Lifting the forearms off the bench.',
+burpee:'Stand with feet hip width.|Squat down and put your hands on the floor.|Jump your feet back into a push-up position.|Jump your feet back in and jump up with your arms overhead.~Smooth and steady beats fast and sloppy.~Letting the hips sag in the plank.',
+run:'Stand tall and lean slightly forward from the ankles.|Land with your foot under your hips, not far in front.|Keep your arms relaxed and swinging forwards and back.|Breathe steadily.~Short, light, quick steps.~Overstriding and landing hard on the heel.',
+treadmill:'Start the belt slowly and step on.|Stand tall without holding the rails.|Build to your target pace.|Slow down before you step off.~Use a 1% incline to feel more like outdoor running.~Holding the handrails, which cuts the work.',
+cycle:'Set the saddle so your knee is slightly bent at the bottom of the pedal stroke.|Hold the bars with relaxed arms.|Pedal smoothly in full circles.|Change gears to keep a steady cadence.~Aim for about 80–90 pedal turns a minute.~A saddle too low, which strains the knees.',
+rowerg:'Strap your feet in and hold the handle with straight arms.|Push with your legs first.|Then lean back slightly and pull the handle to your lower ribs.|Return arms, body, then legs.~Legs, body, arms on the way out; arms, body, legs on the way back.~Pulling with the arms before the legs have pushed.',
+walk:'Stand tall and look ahead.|Swing your arms naturally.|Roll from heel to toe.|Keep a pace where you can talk but feel warm.~Brisk walking counts as cardio.~Hunching over a phone.',
+swim:'Push off the wall in a streamlined position.|Alternate arm strokes, reaching forward and pulling back under the body.|Kick steadily from the hips.|Turn your head to the side to breathe.~Long and smooth beats fast and splashy.~Lifting the head forward to breathe, which sinks the hips.',
+stairs:'Step on and start at a steady pace.|Stand tall and place your whole foot on each step.|Hold the rails lightly for balance only.|Keep breathing steadily.~Push through your heel on each step.~Leaning heavily on the rails.',
+elliptical:'Step on and hold the moving handles.|Push and pull with arms and legs together.|Keep your whole foot on the pedals.|Raise the resistance until it feels like work.~Stand tall; do not hunch over the screen.~Too little resistance to raise your heart rate.',
+jumprope:'Hold the handles at hip height with the rope behind you.|Turn the rope with your wrists, not your arms.|Jump just high enough to clear it, landing softly on the balls of your feet.|Keep a steady rhythm.~Small jumps, relaxed shoulders.~Jumping too high and tiring quickly.',
+stretch:'Warm up a little first.|Move slowly into a position where you feel a gentle stretch.|Hold for 20–40 seconds, breathing slowly.|Repeat on the other side.~Mild stretch, never pain.~Bouncing in the stretch.',
+yoga:'Find a flat space and a mat.|Move slowly between poses, following your breath.|Hold each pose for a few breaths.|Finish lying still for a minute.~Breath first, depth second.~Forcing poses past your current range.',
+airsquat:'Stand with feet shoulder width, toes slightly out.|Raise your arms in front for balance.|Sit down and back until your thighs are at least parallel.|Stand up, squeezing your glutes at the top.~Heels down, chest up.~Knees collapsing inwards.',
+pistol:'Stand on one leg with the other leg held out in front.|Reach your arms forward for balance.|Squat down on the standing leg as low as you can control.|Stand back up without touching the floor with the other foot.~Hold onto a post or doorframe while you learn.~Heel lifting off the floor. Easier: squat to a box.',
+shrimp:'Stand on one leg and hold the other foot behind you.|Reach your free arm forward.|Lower until the back knee gently touches the floor.|Drive back up on the standing leg.~Lean your chest forward to stay balanced.~Dropping down onto the knee.',
+jumpsquat:'Stand with feet shoulder width.|Squat down to about parallel.|Jump up explosively, swinging your arms.|Land softly and go straight into the next squat.~Land quietly, knees soft.~Landing with straight, stiff legs.',
+wallsit:'Lean your back against a wall.|Walk your feet out and slide down until your thighs are parallel to the floor.|Knees over ankles.|Hold.~Push your lower back into the wall.~Sitting too high to make it easier.',
+diamond:'Get in a push-up position with your hands together under your chest, thumbs and index fingers making a diamond.|Keep your body straight.|Lower your chest to your hands.|Push back up.~Elbows stay close to your body; triceps do most of the work.~Elbows flaring out to the sides.',
+declinepu:'Put your feet on a bench and hands on the floor.|Make a straight line from heels to head.|Lower your chest to the floor.|Push back up.~The higher your feet, the more your shoulders work.~Hips sagging towards the floor.',
+archerpu:'Start in a push-up with hands much wider than your shoulders.|Lower towards one hand while the other arm stays straight.|Push back to the middle.|Alternate sides.~The straight arm only helps; the bent arm does the work.~Bending both arms equally.',
+ppp:'Get in a push-up position with your hands turned out and placed by your waist.|Lean forward so your shoulders are well past your hands.|Lower and press while keeping that forward lean.|Keep your body rigid.~More lean, more planche strength.~Losing the lean as you push up.',
+oapu:'Get in a push-up with feet wide and one hand under your chest.|Put the other hand behind your back.|Lower slowly, keeping hips square.|Push back up.~Wider feet give more balance.~Twisting the hips to cheat. Easier: hand on a bench.',
+pike:'Start in a push-up, then walk your feet in and lift your hips into an upside-down V.|Hands shoulder width apart.|Bend your elbows to lower the top of your head towards the floor in front of your hands.|Press back up.~Keep your hips high; this is a shoulder press.~Turning it into a regular push-up.',
+epike:'Put your feet on a box and walk your hands back until your hips are high.|Your body is close to upside down.|Lower your head towards the floor.|Press back up.~The more vertical your torso, the harder it gets.~Hips dropping as you tire.',
+hspu:'Kick up into a handstand with your heels against a wall.|Hands slightly wider than shoulders.|Lower slowly until your head lightly touches the floor or a cushion.|Press back up.~Build up with elevated pike push-ups first.~Arching the back off the wall.',
+wallhs:'Place your hands a hand-length from a wall.|Kick up one leg at a time until your heels rest on the wall.|Push the floor away and squeeze your legs together.|Hold, then come down one leg at a time.~Look at the floor between your hands.~Collapsing at the shoulders. Chest-to-wall version is better for alignment.',
+hs:'Start by mastering a 30-second wall handstand.|Kick up gently away from the wall.|Balance using your fingers and palms.|Come down by stepping one leg down or rolling out.~Fingers grip the floor to correct balance.~Kicking too hard and going over. Learn to bail safely first.',
+crow:'Squat down and place your hands shoulder width on the floor.|Rest your knees on the backs of your upper arms.|Lean forward until your feet lift off the floor.|Hold, looking slightly ahead.~Lean, do not jump.~Looking down, which tips you onto your head. Put a cushion in front.',
+ringdip:'Hold the rings and jump to straight arms, rings close to your body.|Turn your palms forward slightly at the top.|Lower until your shoulders are just below your elbows.|Press back up.~Keep the rings close to your sides; they want to drift.~Letting the rings swing out wide.',
+bardip:'Grip a straight bar in front of you and jump to straight arms.|Lean forward over the bar.|Lower until the bar is near your chest.|Press back up.~This is the top half of a muscle-up.~Not leaning over the bar enough.',
+deadhang:'Grip a bar with hands shoulder width.|Hang with straight arms and relaxed legs.|Breathe normally.|Hold for time.~Builds grip and shoulder health.~Shrugging up tight; let the shoulders open.',
+scappull:'Hang from a bar with straight arms.|Without bending your elbows, pull your shoulder blades down and together.|You will rise a few centimetres.|Lower slowly back to a relaxed hang.~Tiny movement, all from the shoulder blades.~Bending the elbows.',
+ausrow:'Set a bar at waist height and lie under it.|Grip it with straight arms, heels on the floor, body straight.|Pull your chest to the bar.|Lower until arms are straight.~Body stays straight like a plank.~Hips sagging. Easier: bend your knees.',
+ringrow:'Hold the rings and walk your feet forward until you lean back.|Keep your body straight.|Pull your chest up to the rings.|Lower slowly.~The more horizontal you are, the harder it gets.~Letting the hips drop.',
+archerpull:'Hang from a bar with a wide grip.|Pull up towards one hand while the other arm stays straight.|Lower under control.|Alternate sides.~The straight arm assists less as you get stronger.~Bending both arms.',
+typewriter:'Pull up to the bar with a wide grip.|At the top, shift your chin across to one hand, then the other.|Stay at bar height while you move.|Lower under control.~Slow, smooth slide side to side.~Dropping between sides.',
+muscleup:'Hang from a bar with a false grip or tight grip.|Pull explosively high, towards your chest or stomach.|Lean forward over the bar and push to straight arms.|Lower back down under control.~Pull high and close; the transition is the hard part.~Practise with 10 clean pull-ups and straight bar dips first.',
+ringmu:'Hold the rings with a false grip (wrists over the ring).|Pull high, keeping the rings close to your body.|Roll your chest over the rings and press out to straight arms.|Lower slowly.~The false grip makes the transition possible.~Letting the rings drift away from the body.',
+t2b:'Hang from a bar with straight arms.|Brace and tilt your hips up.|Lift your feet all the way to touch the bar.|Lower slowly without swinging.~Push down on the bar with straight arms as you lift.~Swinging. Easier: knees to chest.',
+hollow:'Lie on your back with arms overhead.|Press your lower back into the floor.|Lift your shoulders and legs a few centimetres off the floor.|Hold the banana shape.~Lower back stays pressed down.~Lower back lifting. Easier: bend your knees or bring your arms to your sides.',
+archhold:'Lie face down with arms overhead.|Squeeze your glutes.|Lift your chest, arms and legs off the floor.|Hold.~Long body, gentle lift.~Cranking the neck up.',
+lsit:'Sit between parallettes or on the floor with hands by your hips.|Push down to lift your bottom off the floor.|Hold your legs straight out in front at hip height.|Hold.~Push your shoulders down and lock your elbows.~Bent knees: fine to start with a tuck sit.',
+vsit:'Start in an L-sit.|Push your hips back and lean behind your hands.|Lift your legs higher towards your face.|Hold.~Strong shoulders and very flexible hamstrings needed.~Trying it before a solid 30-second L-sit.',
+dragon:'Lie on a bench and grip it behind your head.|Lift your body up onto your shoulders, body straight.|Lower your body slowly as one straight line.|Stop before your hips touch, then raise again.~Only your shoulders touch the bench.~Bending at the hips. Easier: bend your knees.',
+tuckfl:'Hang from a bar with straight arms.|Pull your knees tightly to your chest.|Lean back until your back is horizontal, arms straight.|Hold.~Push the bar down towards your hips with straight arms.~Bending the arms.',
+advtuckfl:'Start in a tuck front lever.|Open your hips so your back is flat and thighs point straight down.|Keep your arms straight.|Hold.~Flat back is what makes it advanced.~Rounding the back to make it easier.',
+olfl:'From an advanced tuck, straighten one leg out behind you.|Keep the other knee tucked.|Hold, then switch legs.|Keep your body horizontal.~Squeeze the glute of the straight leg.~Letting the hips drop.',
+straddlefl:'From a horizontal position under the bar, spread your legs wide and straight.|Keep your body level.|Arms straight.|Hold.~Wider legs make it easier.~Piking at the hips.',
+fl:'Hang from the bar with straight arms.|Raise your whole straight body until it is horizontal, face up.|Squeeze your legs together and point your toes.|Hold.~Elite skill: build it through the earlier steps.~Arms bending.',
+skincat:'Hang from rings or a bar.|Tuck your knees and roll backwards, bringing your legs through your arms.|Lower towards a German hang as far as is comfortable.|Return the same way.~Go slowly; it stretches the shoulders a lot.~Dropping into the bottom position too fast.',
+tuckbl:'From a skin the cat, stop with your back horizontal, face down.|Keep your knees tucked to your chest.|Arms straight.|Hold.~Push the rings slightly behind you.~Bending the arms.',
+advtuckbl:'From a tuck back lever, open your hips so your back is flat.|Thighs point down.|Arms straight.|Hold.~Squeeze your glutes to keep the back flat.~Rounding the back.',
+straddlebl:'From a back lever position, spread your legs wide and straight.|Body level, face down.|Arms straight.|Hold.~Legs wider is easier.~Piking at the hips.',
+bl:'From a skin the cat, lower your straight body until it is horizontal, face down.|Legs together.|Arms straight behind you.|Hold.~Usually the first full lever people achieve.~Rushing it: it is hard on elbows and shoulders.',
+plean:'Start in a push-up position with hands turned slightly out.|Lean forward so your shoulders go past your hands.|Keep your arms straight and body rigid.|Hold.~Push the floor away and round your upper back slightly.~Bending the elbows.',
+tuckpl:'Crouch with hands on the floor or parallettes, shoulder width.|Lean forward and lift your feet, knees tucked to chest.|Arms straight, back rounded.|Hold.~Lean further to lift; push hard into the floor.~Bending the arms.',
+advtuckpl:'From a tuck planche, open your hips so your back is flat.|Knees stay bent.|Arms straight.|Hold.~Shoulders lean well past the hands.~Hips sinking below shoulders.',
+straddlepl:'From an advanced tuck planche, extend your legs straight and wide.|Body level with the floor.|Arms straight.|Hold.~Very advanced: build the earlier steps over months.~Bent arms.',
+planche:'Support yourself on straight arms with your whole body horizontal and legs together.|Lean far forward over your hands.|Hold.|Lower with control.~One of the hardest bodyweight holds.~Trying it without years of progressions.',
+humanflag:'Grip a vertical pole with hands well apart, top arm pulling, bottom arm pushing.|Lift your body sideways.|Hold it horizontal.|Lower with control.~Top arm pulls, bottom arm pushes hard.~Trying without strong side planks and pull-ups.',
+bridgehold:'Lie on your back with feet flat and hands beside your ears, fingers towards your shoulders.|Press up through hands and feet.|Straighten your arms and lift your hips into an arch.|Hold, then lower your head first.~Push your chest towards the wall behind you.~Forcing it on cold shoulders and back.',
+};
+
+function guideHTML(ex){
+ const g=GUIDE[ex],fig=EXFIG[ex]&&FIG[EXFIG[ex]];if(!g&&!fig)return '';
+ const [st,cue,mis]=g?g.split('~'):[];let lad='';
+ for(const [,steps] of LADDERS){const i=steps.findIndex(x=>x[0]===ex);if(i>=0){const prev=steps.slice(0,i).reverse().find(x=>x[0]!==ex),next=steps.slice(i+1).find(x=>x[0]!==ex);
+  lad=`<div class="row" style="gap:6px;margin-top:8px">${prev?`<button class="chip" data-a="exInfo" data-v="${prev[0]}">Easier: ${esc(exOf(prev[0]).name)}</button>`:''}${next?`<button class="chip" data-a="exInfo" data-v="${next[0]}">Harder: ${esc(exOf(next[0]).name)}</button>`:''}</div>`;break}}
+ return `<div class="howto">${fig?`<div class="figbox"><svg id="exanim" viewBox="0 -24 240 186" role="img" aria-label="Diagram of ${esc(exOf(ex).name)}${fig.b?', moving from start to finish':''}">${figSVG(fig,0)}</svg><div class="xs mut" id="figlab" style="font-weight:800">${fig.b?'Start':'Hold this position'}</div></div>`:''}
+ ${g?`<div><h3 style="font-size:20px">How to do it</h3><ol class="hsteps">${st.split('|').map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p class="sm" style="margin:8px 0 4px"><b>Key cue:</b> ${esc(cue)}</p><p class="sm" style="margin:0"><b>Watch out:</b> ${esc(mis)}</p>${lad}</div>`:''}</div>`;
+}
+let FA=null;
+function figAnim(ex){
+ cancelAnimationFrame(FA);const def=FIG[EXFIG[ex]];if(!def||!def.b)return;
+ if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){const el=document.getElementById('exanim');if(el){el.innerHTML=figSVG(def,1);$('#figlab').textContent='Finish position'}return}
+ const t0=performance.now();
+ const loop=now=>{const el=document.getElementById('exanim');if(!el)return;const T=((now-t0)/3200)%1;let t=T<.15?0:T<.5?(T-.15)/.35:T<.65?1:1-(T-.65)/.35;t=t*t*(3-2*t);el.innerHTML=figSVG(def,t);const lb=document.getElementById('figlab');if(lb)lb.textContent=t<.05?'Start':t>.95?'Finish':'';FA=requestAnimationFrame(loop)};
+ FA=requestAnimationFrame(loop);
+}
 
 /* ================= state ================= */
 const CALI_T=[['t_cali1','Calisthenics basics',[['pullup',3,'5-10',120],['dip',3,'8-12',90],['pushup',3,'15-25',60],['ausrow',3,'10-15',60],['airsquat',3,'20-30',60],['hollow',3,'30',60]]],['t_cali2','Calisthenics skills',[['wallhs',3,'30',90],['tuckfl',4,'10',120],['lsit',3,'15',90],['pike',3,'8-12',90],['tuckpl',3,'10',120]]]];
@@ -524,8 +855,8 @@ const saveW=id=>{leaveSample();bump();queue('w:'+id,0)};
 /* ================= ui primitives ================= */
 let tt,UNDO=null;function toast(m,pr,undo){const t=$('#toast');$('#tmsg').textContent=m;UNDO=undo||null;$('#tundo').hidden=!undo;t.className='toast on'+(pr?' prt':'');clearTimeout(tt);tt=setTimeout(()=>{t.className='toast'+(pr?' prt':'');UNDO=null},undo?6000:2600)}
 let SH=null;
-function sheet(html,ctx){$('#sheet').innerHTML=html;$('#sh').classList.add('on');SH=ctx||{};document.body.style.overflow='hidden'}
-function closeSheet(){HT=null;$('#sh').classList.remove('on');$('#sheet').innerHTML='';SH=null;document.body.style.overflow='';for(const k in charts)if(!document.getElementById(k)){charts[k].disconnect();delete charts[k]}}
+function sheet(html,ctx){const sh=$('#sheet');sh.innerHTML=html;sh.scrollTop=0;requestAnimationFrame(()=>{sh.scrollTop=0});$('#sh').classList.add('on');SH=ctx||{};document.body.style.overflow='hidden'}
+function closeSheet(){HT=null;cancelAnimationFrame(FA);$('#sh').classList.remove('on');$('#sheet').innerHTML='';SH=null;document.body.style.overflow='';for(const k in charts)if(!document.getElementById(k)){charts[k].disconnect();delete charts[k]}}
 const shHead=t=>`<div class="shh"><h2 class="sp">${t}</h2><button class="btn sm ghost" data-a="close">Close</button></div>`;
 let audio=null;
 document.addEventListener('pointerdown',()=>{if(!audio){try{audio=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}},{once:true});
@@ -803,7 +1134,7 @@ function rFocus(A,st){
   <button class="fdone" data-a="tick" data-i="${fi}" data-j="${j}">✓ Done</button>`
   :`<div class="fset">All ${it.sets.length} sets done${it.sets.some(x=>x.pr&&x.pr.length)?' · new PR!':''}</div>${fi<A.items.length-1?`<button class="fdone" data-a="fgo" data-v="${fi+1}">Next: ${esc(exOf(A.items[fi+1].ex).name)} →</button>`:`<button class="fdone" data-a="finish">Finish workout</button>`}`}
   <div class="fsets">${it.sets.map((x,k)=>`<span class="${x.done?'ok':''}${k===j?' cur':''}">${x.t==='w'?'W':workIdx(it,k)+1}${x.done?' · '+esc(setTxt(x,t)):''}</span>`).join('')}</div>
-  <div class="row" style="gap:6px"><button class="chip" data-a="addSet" data-i="${fi}">+ Set</button><button class="chip" data-a="swap" data-i="${fi}">Swap</button><button class="chip" data-a="restPick" data-i="${fi}">Rest ${it.rest?mmss(it.rest):'off'}</button>${t==='wr'?`<button class="chip" data-a="plates" data-i="${fi}">Plates</button>`:''}</div>
+  <div class="row" style="gap:6px"><button class="chip" data-a="addSet" data-i="${fi}">+ Set</button><button class="chip" data-a="swap" data-i="${fi}">Swap</button><button class="chip" data-a="exInfo" data-v="${esc(it.ex)}">How to</button><button class="chip" data-a="restPick" data-i="${fi}">Rest ${it.rest?mmss(it.rest):'off'}</button>${t==='wr'?`<button class="chip" data-a="plates" data-i="${fi}">Plates</button>`:''}</div>
  </div>
  <div class="row" style="margin-top:12px"><button class="btn sp" data-a="fgo" data-v="${fi-1}" ${fi===0?'disabled':''}>← Previous</button><button class="btn sp" data-a="fgo" data-v="${fi+1}" ${fi===A.items.length-1?'disabled':''}>Next →</button></div>
  <p class="xs mut" style="text-align:center">Swipe the card left or right to move between exercises.</p>`;
@@ -917,7 +1248,7 @@ function rWorkout(){
   return `<div class="ex${it.g?' ss':''}" data-exi="${i}"><div class="exh"><div class="sp"><h3 data-a="exInfo" data-v="${esc(it.ex)}">${esc(e.name)}</h3><div class="xs mut">${ss}${it.from?'Swapped from '+esc(exOf(it.from).name)+' · ':''}${esc(e.muscle)}${it.reps?' · target '+esc(it.reps)+(t==='dur'?'s':t==='cardio'?'':' reps'):''}</div></div>
   <div class="menu"><button class="ib drag" data-drag="${i}" aria-label="Drag to reorder">⠿</button><button class="ib" data-a="mv" data-i="${i}" data-v="-1" aria-label="Move up">↑</button><button class="ib" data-a="mv" data-i="${i}" data-v="1" aria-label="Move down">↓</button><button class="ib" data-a="rmEx" data-i="${i}" aria-label="Remove exercise">✕</button></div></div>
   ${A.deload&&i===0?`<div class="hint" style="color:var(--redT)">Deload week: fewer sets and about 90% of your usual weight. Let your body catch up.</div>`:''}${sg?`<div class="hint">${esc(sg.txt)}</div>`:''}${formLine(it.ex)}
-  <div class="tools"><button class="chip" data-a="restPick" data-i="${i}">Rest ${it.rest?mmss(it.rest):'off'}</button>${t==='wr'?`<button class="chip" data-a="warm" data-i="${i}">Warm-up sets</button><button class="chip" data-a="plates" data-i="${i}">Plates</button>`:''}<button class="chip" data-a="swap" data-i="${i}">Swap</button><button class="chip" data-a="exInfo" data-v="${esc(it.ex)}">Form notes</button><button class="chip" data-a="ss" data-i="${i}" ${i===A.items.length-1?'disabled':''}>${it.g&&A.items[i+1]&&A.items[i+1].g===it.g?'Unlink superset':'Superset with next'}</button></div>
+  <div class="tools"><button class="chip" data-a="restPick" data-i="${i}">Rest ${it.rest?mmss(it.rest):'off'}</button>${t==='wr'?`<button class="chip" data-a="warm" data-i="${i}">Warm-up sets</button><button class="chip" data-a="plates" data-i="${i}">Plates</button>`:''}<button class="chip" data-a="swap" data-i="${i}">Swap</button><button class="chip" data-a="exInfo" data-v="${esc(it.ex)}">How to</button><button class="chip" data-a="ss" data-i="${i}" ${i===A.items.length-1?'disabled':''}>${it.g&&A.items[i+1]&&A.items[i+1].g===it.g?'Unlink superset':'Superset with next'}</button></div>
   <table class="sets"><thead><tr><th>Set</th><th>Previous</th><th>${t==='wr'?U():t==='bw'||t==='dur'?'+'+U():'km'}</th><th>${t==='dur'?'Secs':t==='cardio'?'Min':'Reps'}</th><th>${t==='wr'||t==='bw'?'RPE':t==='dur'?'Timer':''}</th><th></th></tr></thead><tbody>${it.sets.map((s,j)=>setRow(it,i,s,j,prevSets,sg)).join('')}</tbody></table>
   <button class="addset" data-a="addSet" data-i="${i}">+ Add set</button>
   <div style="padding:8px 12px 12px"><input data-in="exnote" data-i="${i}" id="note${i}" value="${esc(it.note)}" placeholder="Note for this exercise"></div></div>`}).join('')}
@@ -1072,13 +1403,15 @@ function drawProgress(){
 function exInfo(ex){
  const e=exOf(ex),t=e.type,h=(C().hist[ex]||[]).slice().reverse(),b=C().best[ex]||bestsInit();
  sheet(`${shHead(esc(e.name))}<p class="mut" style="margin-top:-6px">${esc(e.muscle)}${e.sec.length?' · also '+esc(e.sec.join(', ')):''} · ${esc(e.equip)} · ${TYPES[t]}</p>
- <div class="card" style="margin-bottom:12px"><h3 style="font-size:20px">Form notes</h3><p class="xs mut" style="margin:2px 0 8px">Your cue shows on this exercise in every workout.</p>
+ ${guideHTML(ex)}
+ <div class="card" style="margin-bottom:12px"><h3 style="font-size:20px">Your form notes</h3><p class="xs mut" style="margin:2px 0 8px">Your cue shows on this exercise in every workout.</p>
  <label class="f"><span>Your cue</span><input id="fm_cue" value="${esc((D.forms[ex]||{}).cue||'')}" placeholder="e.g. Elbows tucked, squeeze at the top"></label>
  <label class="f" style="margin-top:8px"><span>Demo video link</span><input id="fm_url" inputmode="url" value="${esc((D.forms[ex]||{}).url||'')}" placeholder="https://…"></label>
  <div class="row" style="margin-top:8px"><button class="btn b sm" data-a="formSave" data-v="${esc(ex)}">Save notes</button>${safeUrl((D.forms[ex]||{}).url)?`<a class="btn sm ghost" href="${esc(D.forms[ex].url)}" target="_blank" rel="noopener">Watch demo</a>`:''}</div></div>
  ${h.length?`<div class="fig" id="exfig" style="min-height:200px"><svg></svg></div><div class="grid2" style="margin-top:8px">${t==='wr'?`<div class="card"><b class="num" style="font-size:24px">${fe(b.e)} ${U()}</b><div class="xs mut">best est. 1RM</div></div><div class="card"><b class="num" style="font-size:24px">${fw(b.w)} ${U()}</b><div class="xs mut">heaviest</div></div>`:t==='bw'?`<div class="card"><b class="num" style="font-size:24px">${b.r} reps</b><div class="xs mut">most in one set</div></div>`:t==='dur'?`<div class="card"><b class="num" style="font-size:24px">${mmss(b.s)}</b><div class="xs mut">longest</div></div>`:''}<div class="card"><b class="num" style="font-size:24px">${h.length}</b><div class="xs mut">sessions</div></div></div>
  ${t==='wr'&&b.e?`<h3 style="font-size:20px;margin-top:14px">Rep maxes from your best 1RM</h3><div class="scroll"><table><tbody><tr>${[1,3,5,8,10,12].map(r=>`<td class="n"><b>${fw(roundW(b.e/(1+(r===1?0:r/30))))}</b><div class="xs mut">${r} rep${r>1?'s':''}</div></td>`).join('')}</tr></tbody></table></div>`:''}
  <h3 style="font-size:20px;margin-top:14px">History</h3>${h.slice(0,30).map(({w,it})=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row"><b class="sp">${esc(fmtD(w.date))}</b><span class="xs mut">${esc(w.name)}</span></div><div class="sm">${it.sets.map(s=>(s.t==='w'?'W ':'')+esc(setTxt(s,t))).join(' · ')}</div>${it.note?`<div class="xs mut">${esc(it.note)}</div>`:''}</div>`).join('')}`:'<div class="empty">You haven\'t logged this exercise yet.</div>'}`,{k:'ex'});
+ figAnim(ex);
  if(h.length){const m=t==='wr'?'e1rm':t==='bw'?'reps':t==='dur'?'secs':'km',{keys,vals}=exSeries(ex,m);line('exfig',keys,vals,{fmt:m==='secs'?v=>mmss(v):null})}
 }
 
