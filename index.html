@@ -822,36 +822,55 @@ const SPLITS={2:[['Full body A',['squat','hpush','hpull','hinge','iso','core']],
  4:[['Upper A',['hpush','hpull','vpush','vpull','curl','tri']],['Lower A',['squat','hinge','lunge','calves','core']],['Upper B',['vpush','vpull','hpush','hpull','iso','rear']],['Lower B',['hinge','squat','legcurl','lunge','core']]],
  5:[['Push',['hpush','vpush','hpush','iso','tri']],['Pull',['vpull','hpull','hpull','rear','curl']],['Legs',['squat','hinge','lunge','legcurl','calves','core']],['Upper',['vpush','hpull','hpush','vpull','iso','curl']],['Lower',['hinge','squat','lunge','calves','core']]],
  6:[['Push A',['hpush','vpush','hpush','iso','tri']],['Pull A',['vpull','hpull','hpull','rear','curl']],['Legs A',['squat','hinge','lunge','legcurl','calves','core']],['Push B',['vpush','hpush','tri','iso','core']],['Pull B',['hpull','vpull','rear','curl','core']],['Legs B',['hinge','squat','lunge','calves','core']]]};
+SPLITS[1]=[['Full body',['squat','hpush','hpull','hinge','vpush','core']]];
+const CALI_SPLITS={1:[['Calisthenics',['vpull','hpush','skill','squat','tri','core']]],
+ 2:[['Calisthenics A',['vpull','hpush','skill','squat','hpull','core']],['Calisthenics B',['vpush','tri','skill','lunge','vpull','core']]],
+ 3:[['Calisthenics A',['vpull','hpush','skill','squat','hpull','core']],['Calisthenics B',['vpush','tri','skill','lunge','vpull','core']],['Calisthenics C',['vpull','hpush','skill','hinge','vpush','core']]]};
 let OB=null;
 function obSheet(){
- const q=(k,label,opts)=>`<div class="f" style="margin-top:14px"><span>${label}</span><div class="obg">${opts.map(([v,l])=>`<button data-a="ob" data-k="${k}" data-v="${v}" aria-pressed="${String(OB[k])===String(v)}">${l}</button>`).join('')}</div></div>`;
- sheet(`${shHead('Let\'s set you up')}<p class="mut" style="margin-top:-6px">Four quick questions and I'll build your workouts and a weekly plan. You can change anything afterwards.</p>
- ${q('goal','What do you want most?',[['muscle','Build muscle'],['strength','Get stronger'],['cali','Calisthenics skills'],['fit','General fitness']])}
- ${q('days','How many days a week can you train?',[[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6']])}
- ${q('eq','What equipment do you have?',[['gym','Full gym'],['db','Dumbbells and a bench'],['bar','Bodyweight and a pull-up bar'],['none','No equipment']])}
- ${q('len','How long is a session?',[[30,'30 min'],[45,'45 min'],[60,'60 min']])}
+ const one=(k,label,opts)=>`<div class="f" style="margin-top:14px"><span>${label}</span><div class="obg">${opts.map(([v,l])=>`<button data-a="ob" data-k="${k}" data-v="${v}" aria-pressed="${String(OB[k])===String(v)}">${l}</button>`).join('')}</div></div>`;
+ const many=(k,label,opts,hint)=>`<div class="f" style="margin-top:14px"><span>${label}</span>${hint?`<span class="xs mut" style="margin-top:-2px">${hint}</span>`:''}<div class="obg">${opts.map(([v,l])=>`<button data-a="obm" data-k="${k}" data-v="${v}" aria-pressed="${OB[k].includes(v)}">${OB[k].includes(v)?'✓ ':''}${l}</button>`).join('')}</div></div>`;
+ const W=OB.kinds.includes('w'),Cc=OB.kinds.includes('c'),both=W&&Cc,cd=clamp(OB.cdays,1,Math.min(3,OB.days-1));
+ sheet(`${shHead('Let\'s set you up')}<p class="mut" style="margin-top:-6px">A few quick questions and I'll build your workouts and a weekly plan. You can change anything afterwards.</p>
+ ${many('kinds','What do you want to train?',[['w','Weights'],['c','Calisthenics']],'Pick one or both.')}
+ ${W?one('goal','Your main goal with weights',[['muscle','Build muscle'],['strength','Get stronger'],['fit','General fitness']]):''}
+ ${one('days','How many days a week can you train?',[[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6']])}
+ ${both?`<div class="f" style="margin-top:14px"><span>How many of those are calisthenics days?</span><div class="obg">${[1,2,3].filter(n=>n<OB.days).map(n=>`<button data-a="ob" data-k="cdays" data-v="${n}" aria-pressed="${cd===n}">${n}</button>`).join('')}</div><span class="xs mut">That leaves ${OB.days-cd} weights day${OB.days-cd===1?'':'s'}. They'll alternate through the week.</span></div>`:''}
+ ${many('eq','What equipment do you have?',[['gym','Full gym'],['db','Dumbbells and a bench'],['bar','Pull-up bar or rings']],'Pick all that apply, or none for bodyweight only.')}
+ ${one('len','How long is a session?',[[30,'30 min'],[45,'45 min'],[60,'60 min']])}
  ${D.templates.length?`<label class="row" style="min-height:44px;margin-top:12px"><input type="checkbox" data-in="obRep" ${OB.replace?'checked':''} style="width:22px;height:22px"> Replace my current templates</label>`:''}
- <button class="btn p full" data-a="obBuild" style="margin-top:12px">Build my plan</button>
+ <button class="btn p full" data-a="obBuild" style="margin-top:12px" ${OB.kinds.length?'':'disabled'}>Build my plan</button>
  <button class="btn ghost full" data-a="obSkip" style="margin-top:8px">Skip for now</button>`,{k:'ob'});
 }
 function obBuild(){
- const {goal,days,eq,len}=OB,cali=goal==='cali',pool=POOLS[cali&&(eq==='gym'||eq==='db')?'bar':eq];
- const maxEx=len<=30?4:len<=45?5:6,used={};
- const reps=(id,main)=>{const t=exOf(id).type;if(t==='dur')return cali&&/fl|pl|lsit|wallhs|plean|crow/.test(id)?'15':'30';if(t==='bw')return goal==='strength'||cali?'5-10':'8-15';return goal==='strength'?(main?'4-6':'8-10'):goal==='muscle'?'8-12':'10-15'};
- const rest=main=>goal==='strength'?(main?180:90):goal==='muscle'?(main?120:75):cali?(main?120:90):60;
- const skills=['tuckfl','lsit','wallhs','plean','hollow'];let sk=0;
- const tpls=SPLITS[days].map(([name,slots],ti)=>{
+ const {days,len,eq}=OB,W=OB.kinds.includes('w'),Cc=OB.kinds.includes('c');if(!W&&!Cc)return;
+ const cdays=W&&Cc?clamp(OB.cdays,1,Math.min(3,days-1)):Cc?days:0,wdays=days-cdays;
+ const goal=OB.goal,maxEx=len<=30?4:len<=45?5:6;
+ const wPool=POOLS[eq.includes('gym')?'gym':eq.includes('db')?'db':eq.includes('bar')?'bar':'none'];
+ const cPool=POOLS[eq.includes('bar')||eq.includes('gym')?'bar':'none'];
+ const skills=eq.includes('bar')||eq.includes('gym')?['tuckfl','lsit','wallhs','plean','hollow']:['lsit','wallhs','plean','crow','hollow'];let sk=0;
+ const build=(split,pool,cali)=>{const used={};return split.map(([name,slots])=>{
   const seen=new Set(),items=[];
-  slots.forEach((sl,si)=>{if(items.length>=maxEx)return;let opts=(pool[sl]||[]);if(cali&&sl==='iso')opts=[skills[(sk++)%skills.length]];
+  slots.forEach((sl,si)=>{if(items.length>=maxEx)return;let opts=sl==='skill'?[skills[(sk++)%skills.length]]:(pool[sl]||[]);
    const off=(used[sl]=(used[sl]||0)+1)-1,cand=[...opts.slice(off%Math.max(1,opts.length)),...opts].find(x=>x&&!seen.has(x)&&EX[x]);if(!cand)return;seen.add(cand);
-   const main=si<2;items.push({ex:cand,sets:goal==='strength'&&main?4:3,reps:reps(cand,main),rest:rest(main)})});
-  return {id:uid0('t'),name:(cali&&!/Full|Upper|Lower|Push|Pull|Legs/.test(name)?'Calisthenics ':'')+name,items};
- });
+   const main=si<2,t=exOf(cand).type;
+   const reps=t==='dur'?(/fl|pl|lsit|wallhs|plean|crow|vsit/.test(cand)?'15':'30'):t==='bw'?(cali||goal==='strength'?'5-10':'8-15'):goal==='strength'?(main?'4-6':'8-10'):goal==='muscle'?'8-12':'10-15';
+   const rest=cali?(main?120:90):goal==='strength'?(main?180:90):goal==='muscle'?(main?120:75):60;
+   items.push({ex:cand,sets:!cali&&goal==='strength'&&main?4:3,reps,rest})});
+  return {id:uid0('t'),name,items};
+ })};
+ const nC=Math.min(cdays,3),cT=nC?build(CALI_SPLITS[nC],cPool,true):[],wT=wdays?build(SPLITS[wdays],wPool,false):[];
+ // weights and calisthenics alternate through the week
+ const order=[];let wi=0,ci=0;
+ if(!wT.length)order.push(...cT);
+ else for(let d=0;d<days;d++){const wantC=cT.length&&Math.floor((d+1)*cdays/days)>ci;if(wantC||wi>=wT.length)order.push(cT[(ci++)%cT.length]);else order.push(wT[wi++])}
+ const uniq=[...new Map(order.map(t=>[t.id,t])).values()];
  leaveSample();
- if(OB.replace)D.templates=tpls;else D.templates=[...tpls,...D.templates];
- D.settings.goal=+days;D.program={name:'My plan',tpls:tpls.map(t=>t.id),weeks:4,deload:true,start:monday(today())};
+ if(OB.replace)D.templates=uniq;else D.templates=[...uniq,...D.templates];
+ D.settings.goal=+days;D.program={name:'My plan',tpls:order.filter(Boolean).map(t=>t.id),weeks:4,deload:true,start:monday(today())};
  try{localStorage.setItem('wt-ob','1')}catch(e){}
- saveMain(0);closeSheet();go('home');toast(`Built ${tpls.length} workouts and a 4-week plan. Tap Let's go when you're ready.`);
+ saveMain(0);closeSheet();go('home');
+ toast(`Built ${uniq.length} workout${uniq.length>1?'s':''}${W&&Cc?`: ${wdays} weights and ${cdays} calisthenics days a week`:''}. Tap Let's go when you're ready.`);
 }
 
 /* ================= WORKOUT ================= */
@@ -1181,8 +1200,9 @@ const act={
  timeTpl:el=>{if(D.active){toast('Finish or discard your current workout first');return}const t=D.templates.find(x=>x.id===el.dataset.v);if(!t)return;const full=estMin(t.items);TT={t,prog:!!el.dataset.prog,m:full>45?45:full>30?30:20};timeSheet()},
  timePick:el=>{TT.m=+el.dataset.v;timeSheet()},
  timeStart:()=>{const t=TT.t,items=trimTo(t.items,TT.m),pi=progInfo();closeSheet();newActive(t.name,t.id,items,!!(TT.prog&&pi&&pi.deload))},
- obOpen:()=>{OB={goal:'muscle',days:Math.min(6,Math.max(2,S().goal||3)),eq:'gym',len:45,replace:SAMPLE||!Object.keys(W).length};obSheet()},
- ob:el=>{const k=el.dataset.k;OB[k]=k==='days'||k==='len'?+el.dataset.v:el.dataset.v;obSheet()},
+ obOpen:()=>{OB={kinds:['w'],goal:'muscle',cdays:2,days:Math.min(6,Math.max(2,S().goal||3)),eq:['gym'],len:45,replace:SAMPLE||!Object.keys(W).length};obSheet()},
+ ob:el=>{const k=el.dataset.k;OB[k]=k==='days'||k==='len'||k==='cdays'?+el.dataset.v:el.dataset.v;obSheet()},
+ obm:el=>{const k=el.dataset.k,v=el.dataset.v,a=OB[k],n=a.indexOf(v);if(n>=0){if(k==='kinds'&&a.length===1)return;a.splice(n,1)}else a.push(v);obSheet()},
  obBuild:()=>obBuild(),
  obSkip:()=>{try{localStorage.setItem('wt-ob','1')}catch(e){}closeSheet()},
  dayGo:el=>{histDay=el.dataset.v;const d=parse(histDay);calY=d.getFullYear();calM=d.getMonth();view='history';render(true);window.scrollTo(0,0)},
