@@ -1068,6 +1068,7 @@ function coachMsg(n){
  else if(n){parts.push(`${n.t.name} ${when}.`);
   for(const it of n.t.items){if(exOf(it.ex).type!=='wr')continue;const p=prevFor(it.ex),sg=suggest(it);if(p&&sg&&sg.w!=null){const ws=workSets(p.it),top=ws.reduce((a,x)=>(x.w||0)>(a.w||0)?x:a,ws[0]);parts.push(`Last time ${exOf(it.ex).name.toLowerCase()} was ${fw(top.w)} ${U()} for ${top.r}, so try ${fw(sg.w)} ${U()}.`);break}}
   if(n.pi&&n.pi.deload)parts.push("It's a deload week, so keep it light.");
+  const gc=ghCoach();if(gc)parts.push(gc);
   const bi=backInfo();if(bi)parts.push(`You're easing back in (week ${bi.wk} of ${bi.weeks}), so keep it comfortable.`);}
  else parts.push('Pick a template or start an empty workout below.');
  const f=fresh(),low=f.filter(x=>x[1]<50).map(x=>x[0].toLowerCase()),ok=f.filter(x=>x[1]>=95).map(x=>x[0].toLowerCase());
@@ -1079,6 +1080,75 @@ function ringsSvg(a,b,c){
  return `<svg viewBox="0 0 150 150" role="img" aria-label="Weekly rings">${ring(64,a,'var(--red)')}${ring(45,b,'var(--grn)')}${ring(26,c,'var(--blue)')}</svg>`;
 }
 function bwReps(k){let r=0;sorted().filter(w=>w.date>=k&&w.date<addD(k,7)).forEach(w=>w.items.forEach(it=>{if(exOf(it.ex).type==='bw')it.sets.forEach(x=>{if(x.done&&x.t!=='w')r+=x.r||0})}));return r}
+/* ---------- Google Health (Fitbit and Pixel Watch data) ---------- */
+const GH_SC=['activity_and_fitness','sleep','health_metrics_and_measurements'].map(x=>'https://www.googleapis.com/auth/googlehealth.'+x+'.readonly').join(' ');
+const GH_ORIGIN=location.origin;
+let GHT=null,GHBUSY=false;
+const GH=()=>S().gh||{};
+const ghOK=()=>!window.claude&&/^https:/.test(location.protocol);
+function ghLoad(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();let s=document.getElementById('gsi');if(!s){s=document.createElement('script');s.id='gsi';s.src='https://accounts.google.com/gsi/client';s.async=true;document.head.appendChild(s)}s.addEventListener('load',()=>res());s.addEventListener('error',()=>rej(new Error("Couldn't reach Google")))})}
+function ghToken(){if(GHT&&GHT.exp>Date.now()+60000)return Promise.resolve(GHT.tok);
+ return new Promise((res,rej)=>{const go=()=>{try{const c=google.accounts.oauth2.initTokenClient({client_id:GH().cid,scope:GH_SC,callback:r=>{if(r&&r.access_token){GHT={tok:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};res(r.access_token)}else rej(new Error(r&&r.error_description||r&&r.error||'Sign-in was cancelled'))},error_callback:e=>rej(new Error(e&&e.type==='popup_closed'?'Sign-in window was closed':e&&e.type==='popup_failed_to_open'?'Your browser blocked the Google sign-in window':'Sign-in failed'))});c.requestAccessToken({prompt:GH().ok?'':'consent'})}catch(e){rej(e)}};
+  if(window.google&&google.accounts&&google.accounts.oauth2)go();else ghLoad().then(go,rej)})}
+async function ghFetch(url,opt){const tok=await ghToken(),r=await fetch(url,{...(opt||{}),headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'}});if(r.status===401){GHT=null}if(!r.ok){let m='';try{const j=await r.json();m=j.error&&j.error.message||''}catch(e){}throw new Error(r.status+(m?': '+m:''))}return r.json()}
+const ghURL=t=>'https://health.googleapis.com/v4/users/me/dataTypes/'+t+'/dataPoints';
+async function ghList(t,filter,max){let out=[],pt='';for(let i=0;i<(max||8);i++){const u=new URL(ghURL(t));if(filter)u.searchParams.set('filter',filter);if(pt)u.searchParams.set('pageToken',pt);const j=await ghFetch(u.toString());out=out.concat(j.dataPoints||[]);pt=j.nextPageToken;if(!pt)break}return out}
+const gDate=d=>d&&d.year?d.year+'-'+pad(d.month)+'-'+pad(d.day):null;
+const gCiv=c=>c?gDate(c.date||c):null;
+function numIn(o,d){if(o==null||(d||0)>3)return null;if(typeof o==='number')return o;if(typeof o==='string'&&/^-?\d+(\.\d+)?$/.test(o))return +o;if(typeof o==='object')for(const k of Object.keys(o)){if(/time|date|offset/i.test(k))continue;const v=numIn(o[k],(d||0)+1);if(v!=null)return v}return null}
+const durSec=s=>s?parseFloat(String(s))||0:0;
+const GH_MAP={RUNNING:'run',TREADMILL_RUNNING:'treadmill',WALKING:'walk',BIKING:'cycle',CYCLING:'cycle',SPINNING:'cycle',SWIMMING:'swim',SWIMMING_POOL:'swim',SWIMMING_OPEN_WATER:'swim',YOGA:'yoga',HIKING:'hiking',TENNIS:'tennis',SOCCER:'football',FOOTBALL:'football',BASKETBALL:'basketball',BADMINTON:'badminton',SQUASH:'squash',RUGBY:'rugby',CRICKET:'cricket',GOLF:'golf',BOXING:'boxing',MARTIAL_ARTS:'martial',ROCK_CLIMBING:'climbing',CLIMBING:'climbing',ELLIPTICAL:'elliptical',ROWING_MACHINE:'rowerg',ROWING:'rowerg',STAIR_CLIMBING:'stairs',PADEL:'padel'};
+async function ghSync(){if(GHBUSY)return;GHBUSY=true;const g={...GH()},hd={...(g.days||{})},errs=[];let added=0,linked=0,wt=0;
+ const t=today(),from=g.last?addD(g.last.slice(0,10),-3):addD(t,-30),D0=d=>{const[a,b,c]=d.split('-').map(Number);return {date:{year:a,month:b,day:c}}};
+ const day=k=>hd[k]||(hd[k]={});toast('Syncing with Google Health…');
+ try{await ghToken()}catch(e){GHBUSY=false;toast(e.message);return}
+ const tasks=[
+  async()=>{const j=await ghFetch(ghURL('steps')+':dailyRollUp',{method:'POST',body:JSON.stringify({range:{start:D0(from),end:D0(addD(t,1))},windowSizeDays:1,pageSize:90})});(j.rollupDataPoints||[]).forEach(p=>{const k=gCiv(p.civilStartTime),v=numIn(p.steps);if(k&&v!=null)day(k).steps=Math.round(v)})},
+  async()=>{(await ghList('daily-resting-heart-rate',`dailyRestingHeartRate.date >= "${from}"`)).forEach(p=>{const x=p.dailyRestingHeartRate||{},k=gDate(x.date);if(k&&x.beatsPerMinute!=null)day(k).rhr=+x.beatsPerMinute})},
+  async()=>{(await ghList('sleep',`sleep.interval.civil_end_time >= "${from}"`)).forEach(p=>{const x=p.sleep||{},k=gCiv(x.interval&&x.interval.civilEndTime)||(x.interval&&x.interval.endTime||'').slice(0,10),m=x.summary&&+x.summary.minutesAsleep;if(k&&m){const d=day(k);d.sleep=Math.max(d.sleep||0,m)}})},
+  async()=>{(await ghList('weight',`weight.sample_time.civil_time >= "${from}"`)).forEach(p=>{const x=p.weight||{},st=x.sampleTime||{},k=gCiv(st.civilTime)||(st.physicalTime||'').slice(0,10),kg=x.weightGrams!=null?+x.weightGrams/1000:null;if(k&&kg){day(k).kg=Math.round(kg*10)/10;if(!D.body.some(b=>b.date===k&&b.weight!=null)){D.body.push({id:uid0('b'),date:k,weight:Math.round(kg*10)/10});wt++}}})},
+  async()=>{if(g.noEx)return;const seen=new Set(g.seen||[]);
+   (await ghList('exercise',`exercise.interval.civil_start_time >= "${from}"`)).forEach(p=>{const x=p.exercise||{},iv=x.interval||{},id=p.name||(iv.startTime+x.exerciseType);if(seen.has(id))return;const st=Date.parse(iv.startTime),en=Date.parse(iv.endTime);if(!st||!en)return;
+    const ms=x.metricsSummary||{},kcal=ms.caloriesKcal!=null?Math.round(+ms.caloriesKcal):null,hr=ms.averageHeartRateBeatsPerMinute!=null?+ms.averageHeartRateBeatsPerMinute:null,km=ms.distanceMillimeters!=null?Math.round(+ms.distanceMillimeters/1e4)/100:null,min=Math.round((durSec(x.activeDuration)||(en-st)/1000)/60);
+    const mine=Object.values(W).find(w=>!w.gh&&w.start<en&&(w.end||w.start)>st);seen.add(id);
+    if(mine){mine.watch={kcal,hr};saveW(mine.id);linked++;return}
+    const type=String(x.exerciseType||'OTHER').toUpperCase(),ex=GH_MAP[type]||'othersport';if(ex==='walk'&&min<30)return;if(min<5)return;
+    const name=ex==='othersport'?(x.displayName||'Activity').replace(/^./,c=>c.toUpperCase()):exOf(ex).name,date=ymd(new Date(st)),wid=uid0('w');
+    W[wid]={id:wid,gh:id,name,sport:true,tpl:null,date,start:st,end:en,items:[{ex,rest:0,reps:'',g:null,note:'',sets:[{t:'n',min,km:km||null,done:true}]}],notes:'From your watch'+[kcal?kcal+' kcal':'',hr?'avg '+hr+' bpm':''].filter(Boolean).map(s=>' · '+s).join(''),watch:{kcal,hr},feel:null,rpe:null,pain:null,bw:bwKg(),deload:false};saveW(wid);added++;
+    const pl=plans().find(q=>q.date===date&&q.ex===ex);if(pl)D.settings.plans=plans().filter(q=>q.id!==pl.id)});
+   g.seen=[...seen].slice(-400)}];
+ for(const f of tasks){try{await f()}catch(e){errs.push(e.message)}}
+ const keep=addD(t,-400);Object.keys(hd).forEach(k=>{if(k<keep)delete hd[k]});
+ g.days=hd;g.last=new Date().toISOString();if(errs.length<tasks.length)g.ok=true;g.err=errs.length?errs[0]:null;D.settings.gh=g;bump();saveMain(0);GHBUSY=false;render(true);
+ toast(errs.length===tasks.length?'Google Health sync failed: '+errs[0]:`Synced${added?`, ${added} watch workout${added===1?'':'s'} added`:''}${linked?`, ${linked} matched to your logged sessions`:''}${wt?`, ${wt} weigh-in${wt===1?'':'s'}`:''}${errs.length?' (some data unavailable)':''}`)}
+const hmin=m=>m?Math.floor(m/60)+'h '+pad(Math.round(m%60))+'m':'–';
+function ghToday(){const g=GH(),hd=g.days||{},t=today(),d=hd[t]||{},ks=Object.keys(hd).sort(),last=k=>{for(let i=ks.length-1;i>=0;i--)if(hd[ks[i]][k]!=null)return {k:ks[i],v:hd[ks[i]][k]};return null};
+ return {steps:d.steps,rhr:last('rhr'),sleep:hd[t]&&hd[t].sleep!=null?{k:t,v:hd[t].sleep}:null,avgRhr:(()=>{const v=ks.slice(-15,-1).map(k=>hd[k].rhr).filter(x=>x!=null);return v.length>=5?v.reduce((a,b)=>a+b,0)/v.length:null})()}}
+function ghAgo(){const l=GH().last;if(!l)return 'Not synced yet';const m=(Date.now()-Date.parse(l))/6e4;return 'Synced '+(m<2?'just now':m<60?Math.round(m)+' min ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+' days ago')}
+function ghTile(){if(!GH().cid||!ghOK()||D.active)return '';ghLoad().catch(()=>{});const x=ghToday();
+ return `<div class="card" style="margin-top:14px"><div class="row"><h3 class="sp" style="font-size:18px">Today from your watch</h3><button class="btn sm" data-a="ghSync">Sync</button></div><div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px;text-align:center"><div><b class="num" style="font-size:24px">${x.steps!=null?x.steps.toLocaleString('en-GB'):'–'}</b><div class="xs mut">steps</div></div><div><b class="num" style="font-size:24px">${x.sleep?hmin(x.sleep.v):'–'}</b><div class="xs mut">sleep last night</div></div><div><b class="num" style="font-size:24px">${x.rhr?x.rhr.v:'–'}</b><div class="xs mut">resting bpm</div></div></div><div class="xs mut" style="margin-top:6px">${esc(ghAgo())}${GH().err?' · '+esc(GH().err):''}</div></div>`}
+function ghCoach(){if(!GH().cid)return '';const x=ghToday(),p=[];if(x.sleep&&x.sleep.v<360)p.push(`You slept ${hmin(x.sleep.v)} last night, so keep today a bit lighter.`);if(x.rhr&&x.avgRhr&&x.rhr.k>=addD(today(),-1)&&x.rhr.v-x.avgRhr>=7)p.push(`Your resting heart rate is ${Math.round(x.rhr.v-x.avgRhr)} bpm above normal, which can mean you're run down. Take it easy.`);return p.join(' ')}
+function ghSetup(){const o=GH_ORIGIN;sheet(shHead('Connect Fitbit / Google Health')+`<p class="mut" style="margin-top:-6px">A one-off setup of about 10 minutes, on a computer if you can. Google only lets personal apps read health data through your own Google Cloud project, which is free.</p>
+ <ol class="sm" style="padding-left:20px;display:grid;gap:8px;margin:10px 0">
+ <li>Go to <b>console.cloud.google.com</b> and sign in with the Google account your Fitbit uses. Create a new project called <b>Workout tracker</b>.</li>
+ <li>Search the top bar for <b>Google Health API</b> and click <b>Enable</b>.</li>
+ <li>Open <b>Google Auth Platform</b> (or "OAuth consent screen") and click <b>Get started</b>. App name: Workout tracker. Choose <b>External</b>, and use your own email for the contact boxes.</li>
+ <li>Under <b>Audience</b>, leave it in <b>Testing</b> and add your own email under <b>Test users</b>.</li>
+ <li>Under <b>Data access</b>, click <b>Add or remove scopes</b>, search for "googlehealth" and tick the three <b>.readonly</b> ones for <b>activity_and_fitness</b>, <b>sleep</b> and <b>health_metrics_and_measurements</b>. Save.</li>
+ <li>Under <b>Clients</b>, click <b>Create client</b>, choose <b>Web application</b>, and under <b>Authorised JavaScript origins</b> add <b class="num">${esc(o)}</b>. Click <b>Create</b> and copy the <b>Client ID</b>.</li>
+ <li>Paste it below and tap Connect. Google will warn that the app isn't verified: that's your own app, so tap <b>Continue</b>.</li></ol>
+ <label class="f"><span>Client ID</span><input id="ghcid" value="${esc(GH().cid||'')}" placeholder="1234567890-abc...apps.googleusercontent.com" autocomplete="off"></label>
+ <button class="btn b full" data-a="ghConnect" style="margin-top:10px">Connect</button>`)}
+function ghSettings(){if(!ghOK())return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">Open the phone version of this app (the GitHub link) to connect your Fitbit or Pixel Watch. Google's sign-in can't run inside Claude.</p>`;
+ const g=GH();if(!g.cid)return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">Bring in steps, sleep, resting heart rate, weigh-ins and the workouts your watch records.</p><button class="btn b" data-a="ghSetupOpen">Connect Fitbit / Google Health</button>`;
+ return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">${esc(ghAgo())}${g.err?' · last problem: '+esc(g.err):''}</p><label class="row" style="min-height:44px"><input type="checkbox" data-in="ghEx" ${g.noEx?'':'checked'} style="width:22px;height:22px"> Add workouts my watch records (walks under 30 minutes are skipped)</label><div class="row"><button class="btn b" data-a="ghSync">Sync now</button><button class="btn" data-a="ghSetupOpen">Change Client ID</button><button class="btn danger" data-a="ghOff">Disconnect</button></div>`}
+function rHealth(){const g=GH(),hd=g.days||{},ks=Object.keys(hd).sort();
+ if(!g.cid)return `<div class="sec"><h2>Health</h2><p class="mut">Connect your Fitbit or Pixel Watch in Me › Settings to see steps, sleep and resting heart rate here.</p>${ghOK()?'<button class="btn b" data-a="ghSetupOpen">Connect Fitbit / Google Health</button>':''}</div>`;
+ const last=ks.slice(-30),avg=k=>{const v=last.map(d=>hd[d][k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+ return `<div class="sec"><div class="row"><h2 class="sp">Health</h2>${ghOK()?'<button class="btn sm" data-a="ghSync">Sync</button>':''}</div><p class="sm mut">${esc(ghAgo())}. Averages over the last 30 days: ${avg('steps')!=null?Math.round(avg('steps')).toLocaleString('en-GB')+' steps':'no steps'}, ${avg('sleep')!=null?hmin(avg('sleep'))+' sleep':'no sleep'}, ${avg('rhr')!=null?Math.round(avg('rhr'))+' bpm resting':'no resting heart rate'}.</p>
+ <h3 style="margin-top:12px">Steps</h3><div class="fig" id="hfig1" style="min-height:160px"><svg></svg></div><h3 style="margin-top:12px">Sleep</h3><div class="fig" id="hfig2" style="min-height:160px"><svg></svg></div><h3 style="margin-top:12px">Resting heart rate</h3><div class="fig" id="hfig3" style="min-height:160px"><svg></svg></div></div>`}
+function drawHealth(){if(view!=='progress'||!document.getElementById('hfig1'))return;const hd=GH().days||{},ks=[];for(let i=29;i>=0;i--)ks.push(addD(today(),-i));
+ line('hfig1',ks,ks.map(k=>hd[k]&&hd[k].steps!=null?hd[k].steps:null),{c:'var(--grn)',fmt:v=>v>=1000?(Math.round(v/100)/10)+'k':String(Math.round(v))});line('hfig2',ks,ks.map(k=>hd[k]&&hd[k].sleep!=null?hd[k].sleep/60:null),{c:'var(--blue)',fmt:v=>(Math.round(v*10)/10)+'h'});line('hfig3',ks,ks.map(k=>hd[k]&&hd[k].rhr!=null?hd[k].rhr:null),{c:'var(--red)',fmt:v=>String(Math.round(v))})}
 /* ---------- sports and other activities ---------- */
 const SPORTS=['football','basketball','tennis','padel','badminton','squash','rugby','cricket','golf','boxing','martial','climbing','hiking','run','cycle','swim','walk','yoga','othersport'];
 let SP=null;
@@ -1114,7 +1184,7 @@ function rHome(){
  const recent=[];sorted().reverse().some(w=>{(C().byW[w.id]||[]).forEach(p=>recent.push({w,p}));return recent.length>=6});
  const up=!D.active&&n?`<div class="upn${n.pi&&n.pi.deload?' dl':''}" style="margin-top:14px"><div class="xs" style="font-weight:800;opacity:.8">${n.pi?esc(n.pi.P.name||'Your program')+' · '+(n.pi.deload?'deload week':'week '+n.pi.wk+' of '+n.pi.P.weeks):'Up next · the one you did longest ago'}</div><h3>${esc(n.t.name)}</h3><div class="sm" style="font-weight:700">${esc(n.t.items.map(i=>exOf(i.ex).name).join(', '))}</div><div class="row" style="flex-wrap:nowrap;margin-top:12px;gap:8px"><button class="go2" style="margin:0;flex:1" data-a="startTpl" ${n.pi?'data-prog="1"':''} data-v="${n.t.id}">Let's go · about ${estMin(n.t.items)} min</button><button class="go2" style="margin:0;width:auto;padding:0 16px;background:rgba(16,15,21,.15);color:var(--on)" data-a="timeTpl" data-v="${n.t.id}" ${n.pi?'data-prog="1"':''}>Short on time?</button></div></div>`:'';
  return `<header class="hd"><div class="logo" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#100f15" stroke-width="2.6" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12"/></svg></div><div class="sp"><div class="sm mut">${esc(fmtD(t,{weekday:'long',day:'numeric',month:'long'}))}</div><h1>${greet}</h1></div><button class="modeb" data-a="themeFlip" aria-label="${isDark()?'Switch to day mode':'Switch to night mode'}">${isDark()?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'}</button></header>
- <div class="bub">${esc(coachMsg(n))}</div>${backCard()}${planCard()}
+ <div class="bub">${esc(coachMsg(n))}</div>${backCard()}${planCard()}${ghTile()}
  ${D.active?`<button class="resume" data-a="nav" data-v="workout"><div class="sp"><div class="sm">Workout in progress</div><h3>${esc(D.active.name)}</h3></div><b class="num" style="font-size:26px" id="homeclock">${clk()}</b></button>`:''}
  <div class="rings">${ringsSvg(wi.ws.length/g,pv?wi.vol/pv:(wi.vol?1:0),preps?reps/preps:(reps?1:0))}<div class="rs"><div><b style="color:var(--redT)">${wi.ws.length} of ${g}</b><span>workouts this week</span></div><div><b style="color:var(--grnT)">${short(toU(wi.vol))} ${U()}</b><span>lifted${pv?`, ${short(toU(pv))} last week`:' this week'}</span></div><div><b style="color:var(--bluT)">${reps}</b><span>bodyweight reps${preps?`, ${preps} last week`:''}</span></div></div></div>
  <div class="days">${days}</div>
@@ -1519,9 +1589,10 @@ function openW(id,confirmDel){
 }
 
 /* ================= PROGRESS ================= */
-function progHead(){return `<section class="sec" style="margin-top:calc(18px + env(safe-area-inset-top))"><div class="row"><h1 class="sp" style="font-size:40px">Progress</h1><select id="pn" data-in="progN" style="width:auto">${[[4,'4 weeks'],[12,'12 weeks'],[26,'6 months'],[52,'1 year']].map(([v,l])=>`<option value="${v}" ${progN===v?'selected':''}>${l}</option>`).join('')}</select></div><div class="seg" style="margin-top:12px">${[['gym','Gym'],['cali','Calisthenics']].map(([k,l])=>`<button data-a="ptab" data-v="${k}" aria-pressed="${ptab===k}">${l}</button>`).join('')}</div>`}
+function progHead(){return `<section class="sec" style="margin-top:calc(18px + env(safe-area-inset-top))"><div class="row"><h1 class="sp" style="font-size:40px">Progress</h1><select id="pn" data-in="progN" style="width:auto">${[[4,'4 weeks'],[12,'12 weeks'],[26,'6 months'],[52,'1 year']].map(([v,l])=>`<option value="${v}" ${progN===v?'selected':''}>${l}</option>`).join('')}</select></div><div class="seg" style="margin-top:12px">${[['gym','Gym'],['cali','Calisthenics'],['health','Health']].map(([k,l])=>`<button data-a="ptab" data-v="${k}" aria-pressed="${ptab===k}">${l}</button>`).join('')}</div>`}
 function rProgress(){
  if(ptab==='cali')return progHead()+rCali()+'</section>';
+ if(ptab==='health')return progHead()+rHealth()+'</section>';
  const t=today(),wk0=monday(t),weeks=[];for(let i=progN-1;i>=0;i--)weeks.push(addD(wk0,-7*i));
  const all=sorted(),from=weeks[0];
  const per=weeks.map(k=>{const ws=all.filter(w=>w.date>=k&&w.date<addD(k,7));let v=0,s=0,d=0;ws.forEach(w=>{const q=wStats(w);v+=q.vol;s+=q.sets;d+=q.dur});return {k,n:ws.length,v,s,d}});
@@ -1631,6 +1702,7 @@ function rMore(){
   <label class="f"><span>Weekly sets per muscle, target</span><div class="row" style="flex-wrap:nowrap"><input id="st_lo" data-in="setting" data-k="lo" inputmode="numeric" value="${s.lo}" aria-label="Lowest"><span>to</span><input id="st_hi" data-in="setting" data-k="hi" inputmode="numeric" value="${s.hi}" aria-label="Highest"></div></label></div>
   ${[['sound','Beep when rest is over'],['vibe','Vibrate when rest is over (Android)'],['awake','Keep the screen on during a workout'],['prefill','Pre-fill every set with your suggested weight and reps, so a normal set is one tap'],['bwVol','Count your body weight in pull-ups, dips and other bodyweight volume (uses your latest weight from Body)']].map(([k,l])=>`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" id="st_${k}" data-in="setting" data-k="${k}" ${s[k]?'checked':''} style="width:22px;height:22px"> ${l}</label>`).join('')}
   <div class="row" style="margin-top:14px"><button class="btn b" data-a="obOpen">Run first-time setup again</button><button class="btn" data-a="backOpen">${backInfo()?'Easing back in: week '+backInfo().wk+' of '+backInfo().weeks:'Ease back in after a break'}</button></div>
+  ${ghSettings()}
   <h2 style="font-size:24px;margin-top:20px">Your data</h2><p class="sm mut">${store==='db'?"Saved privately to your Claude account, so it's the same on your phone and computer. Nobody else can see it, including anyone you share this page with.":"Saved on this device only. Download a backup now and then, because clearing your browser data would erase it."}</p>
   <div class="row"><button class="btn" data-a="exportCSV">Copy as CSV</button><button class="btn" data-a="exportJSON">Copy backup</button><button class="btn" data-a="importJSON">Restore backup</button><button class="btn" data-a="impOpen">Import from another app</button>${window.claude?'':'<button class="btn b" data-a="dlBackup">Download backup file</button>'}<label class="btn" for="impf" style="cursor:pointer">Restore from a file</label><input type="file" id="impf" data-in="impFile" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"><button class="btn danger" data-a="wipeAsk">Delete everything</button></div>
   <h2 style="font-size:24px;margin-top:20px">Use it like an app on your phone</h2><p class="sm mut">${window.claude?"Open this page in the Claude app on your phone, or open its link in your phone's browser while signed in to Claude. Your workouts sync either way.":'On iPhone, tap Share then Add to Home Screen. On Android, open the browser menu and tap Install app or Add to Home screen. It then opens full screen and works offline.'}</p>`;
@@ -1686,7 +1758,7 @@ function render(force){
  pendingRender=false;applyTheme();renderNav();
  const y=window.scrollY;
  $('#view').innerHTML=view==='home'?rHome():view==='workout'?rWorkout():view==='history'?rHistory():view==='progress'?rProgress():rMore();
- window.scrollTo(0,y);drawProgress();drawCali();drawBody();restPaint();
+ window.scrollTo(0,y);drawProgress();drawCali();drawBody();drawHealth();restPaint();
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRender&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('input,textarea')))render()},50));
 function go(v){view=v;if(v==='history'&&!calY){const n=new Date();calY=n.getFullYear();calM=n.getMonth()}render(true);window.scrollTo(0,0)}
@@ -1704,6 +1776,10 @@ setInterval(tickClock,250);
 
 /* ================= actions ================= */
 const act={
+ ghSetupOpen:()=>ghSetup(),
+ ghConnect:()=>{const v=($('#ghcid').value||'').trim();if(!/\.apps\.googleusercontent\.com$/.test(v)){toast('That should end in .apps.googleusercontent.com');return}D.settings.gh={...GH(),cid:v,ok:false};GHT=null;saveMain(0);closeSheet();render(true);ghSync()},
+ ghSync:()=>ghSync(),
+ ghOff:()=>{try{if(GHT&&window.google)google.accounts.oauth2.revoke(GHT.tok,()=>{})}catch(e){}GHT=null;D.settings.gh=null;saveMain(0);render(true);toast('Disconnected. Workouts already brought in stay in your history.')},
  sportOpen:()=>sportSheet(),
  spEx:el=>{SP.ex=el.dataset.v;spShow()},
  spDate:el=>{SP.date=el.dataset.v;spShow()},
@@ -1963,6 +2039,7 @@ Object.assign(act,{
 });
 Object.assign(inp,{
  spName:t=>{SP.name=t.value},
+ ghEx:t=>{D.settings.gh={...GH(),noEx:!t.checked};saveMain(0)},
  spNote:t=>{SP.note=t.value},
  spMinI:t=>{SP.min=+t.value||SP.min},
  spDateI:t=>{if(t.value){SP.date=t.value;spShow()}},
