@@ -186,7 +186,18 @@ tr.done .tick{background:var(--grn);color:var(--on)}
 .nav .go{position:relative}
 .nav .go span.c{width:52px;height:52px;border-radius:18px;background:var(--red);color:var(--on);display:grid;place-items:center;margin-top:-22px;box-shadow:0 4px 14px rgba(0,0,0,.25);font:700 15px Nunito,sans-serif}
 .nav .go span.c svg{stroke:var(--on)}
-.rest{position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:19;display:none}
+.rest{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:30;display:none}
+.rbox{flex:1 0 100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;align-items:center;gap:8px;background:var(--ink);color:var(--bg);border-radius:18px;padding:8px 10px 12px 14px;position:relative;overflow:hidden}
+.rbox .rl{font-size:12px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;opacity:.75;line-height:1.1}
+.rbox .rtime{font:900 40px/1 Nunito,sans-serif;font-variant-numeric:tabular-nums;display:block;min-width:2.6em}
+.rbox .rof{font-size:13px;font-weight:700;opacity:.7;background:none;border:0;color:inherit;padding:0;text-decoration:underline;cursor:pointer;text-align:left}
+.rbox button.rb{border:0;border-radius:12px;min-height:44px;min-width:52px;padding:0 10px;background:rgba(127,127,127,.32);color:inherit;font-weight:800;font-size:15px;cursor:pointer}
+.rbox .rbar{position:absolute;left:0;right:0;bottom:0;height:5px;background:rgba(127,127,127,.3)}.rbox .rfill{display:block;height:100%;background:var(--grn);width:100%}
+.rbox.go{background:var(--red);color:var(--on);animation:rflash .5s steps(2) 6}
+@keyframes rflash{50%{background:var(--ink);color:var(--bg)}}
+.frpe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.frpe b{font-size:13px;grid-column:1/-1}.frpe span{grid-column:1/-1}.frpe button{min-width:0;min-height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-weight:800;cursor:pointer}.frpe button[aria-pressed=true]{background:var(--blue);color:var(--on);border-color:transparent}
+.fsets button{font-size:13px;font-weight:800;border-radius:10px;padding:6px 10px;background:var(--card2);color:var(--mut);border:0;cursor:pointer}.fsets button.ok{background:color-mix(in srgb,var(--grn) 30%,var(--card));color:var(--ink)}.fsets button.cur{outline:2px solid var(--red)}
+.wh{flex-wrap:wrap}
 .rest.on{display:block}
 .rest .in{max-width:796px;margin:0 auto;border-radius:20px;background:var(--ink);color:var(--bg);display:flex;align-items:center;gap:8px;padding:8px 12px;position:relative;overflow:hidden}
 .rest .fill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--blue) 45%,transparent);transition:width .5s linear}
@@ -238,7 +249,7 @@ tr.done .tick{background:var(--grn);color:var(--on)}
 </style>
 
 <nav class="nav" aria-label="Main"><div class="in" id="nav"></div></nav>
-<div class="rest" id="rest"><div class="in"><span class="fill" id="restfill"></span><span>Rest</span><b id="resttime">0:00</b><span class="sp"></span><button data-a="restAdd" data-v="-15">−15</button><button data-a="restAdd" data-v="15">+15</button><button data-a="restSkip">Skip</button></div></div>
+<div class="rest" id="rest"></div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="tundo" data-a="undo" hidden>Undo</button></div>
 <div class="qbar" id="qbar" aria-label="Quick entry"><div class="in" id="qin"></div></div>
 <div class="sh" id="sh" data-a="shBg"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
@@ -946,11 +957,14 @@ function sheet(html,ctx){const sh=$('#sheet');sh.innerHTML=html;sh.scrollTop=0;r
 function closeSheet(){HT=null;cancelAnimationFrame(FA);$('#sh').classList.remove('on');$('#sheet').innerHTML='';SH=null;document.body.style.overflow='';for(const k in charts)if(!document.getElementById(k)){charts[k].disconnect();delete charts[k]}}
 const shHead=t=>`<div class="shh"><h2 class="sp">${t}</h2><button class="btn sm ghost" data-a="close">Close</button></div>`;
 let audio=null;
-document.addEventListener('pointerdown',()=>{if(!audio){try{audio=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}},{once:true});
+document.addEventListener('pointerdown',()=>{if(!audio){try{audio=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}else if(audio.state==='suspended'){try{audio.resume()}catch(e){}}});
+function tone(at,len,f,vol){const t0=audio.currentTime+at,g=audio.createGain(),os=audio.createOscillator();os.type='square';os.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+.005);g.gain.setValueAtTime(vol,t0+len-.01);g.gain.linearRampToValueAtTime(0,t0+len);os.connect(g).connect(audio.destination);os.start(t0);os.stop(t0+len+.02)}
+function aud(){if(!S().sound||!audio)return false;try{if(audio.state==='suspended')audio.resume()}catch(e){}return true}
+function pip(){if(S().vibe)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}if(!aud())return;try{tone(0,.09,1200,.5)}catch(e){}}
 function beep(){
- if(S().vibe)try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}
- if(!S().sound||!audio)return;
- try{[0,.25,.5].forEach(o=>{const g=audio.createGain(),os=audio.createOscillator();os.frequency.value=880;g.gain.setValueAtTime(.25,audio.currentTime+o);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+o+.18);os.connect(g).connect(audio.destination);os.start(audio.currentTime+o);os.stop(audio.currentTime+o+.2)})}catch(e){}
+ if(S().vibe)try{navigator.vibrate&&navigator.vibrate([400,120,400,120,700])}catch(e){}
+ if(!aud())return;
+ try{[0,.22,.44].forEach(o=>tone(o,.16,1500,.9));tone(.7,.7,1500,.9)}catch(e){}
 }
 let lock=null;
 async function keepAwake(on){try{if(on&&S().awake&&navigator.wakeLock&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}else if(!on&&lock){await lock.release();lock=null}}catch(e){}}
@@ -1204,6 +1218,8 @@ function swapSheet(){
  <div class="pk">${list.map(e=>`<button data-a="swapTo" data-v="${esc(e.id)}"><span><b>${esc(e.name)}</b><br><span class="xs mut">${esc(e.equip)}${e.sec&&e.sec.length?' · also '+esc(e.sec.join(', ')):''}</span></span><span class="ct">${cnt(e.id)?'Done '+cnt(e.id)+'×':''}</span></button>`).join('')||'<div class="empty">No other exercises for this muscle with that equipment.</div>'}</div>`,{k:'swap'});
 }
 /* ---------- focus mode ---------- */
+function fKeep(){const c=document.getElementById('fcard'),h=document.querySelector('.wh');if(!c)return;const top=c.getBoundingClientRect().top,hb=h?h.getBoundingClientRect().bottom:0;if(top<hb)window.scrollBy(0,top-hb-8)}
+function exScroll(i){requestAnimationFrame(()=>{const c=document.querySelector(`.ex[data-exi="${i}"]`),h=document.querySelector('.wh');if(!c)return;window.scrollTo(0,window.scrollY+c.getBoundingClientRect().top-(h?h.getBoundingClientRect().height:0)-10)})}
 function rFocus(A,st){
  const fi=clamp(A.fi||0,0,A.items.length-1),it=A.items[fi],e=exOf(it.ex),t=e.type,j=it.sets.findIndex(x=>!x.done),s=j>=0?it.sets[j]:null;
  const sg=suggest(it,A.editId),p=prevFor(it.ex,A.editId),pv=p&&s?workSets(p.it)[workIdx(it,j)]:null,nWork=it.sets.filter(x=>x.t!=='w').length;
@@ -1219,18 +1235,21 @@ function rFocus(A,st){
   ${A.back&&!A.deload?'<div class="sm" style="color:var(--grnT);font-weight:700">Easing back in: go lighter today.</div>':''}${A.deload?'<div class="sm" style="color:var(--redT);font-weight:700">Deload week: go lighter today.</div>':''}${sg?`<div class="sm" style="color:var(--bluT);font-weight:700">${esc(sg.txt)}</div>`:''}${formLine(it.ex).replace('class="cue"','class="cue" style="padding:0"')}
   ${s?`<div class="fset">${s.t==='w'?'Warm-up set':'Set '+(workIdx(it,j)+1)+' of '+nWork}${pv?' · last time '+esc(setTxt(pv,t)):''}</div>
   <div class="fgrid">${fields.map(big).join('')}</div>
+  ${(t==='wr'||t==='bw')&&s.t!=='w'?`<div class="frpe"><b>How hard? RPE</b>${[6,7,8,9,10].map(v=>`<button data-a="frpe" data-v="${v}" aria-pressed="${s.rpe===v}">${v}</button>`).join('')}<span class="xs mut">10 = nothing left · 8 = two more reps in you · 6 = easy</span></div>`:''}
   ${t==='dur'?`<button class="btn b full" data-a="hold" data-i="${fi}" data-j="${j}" style="min-height:52px;margin-bottom:8px">▶ Start hold timer</button>`:''}
   <button class="fdone" data-a="tick" data-i="${fi}" data-j="${j}">✓ Done</button>`
   :`<div class="fset">All ${it.sets.length} sets done${it.sets.some(x=>x.pr&&x.pr.length)?' · new PR!':''}</div>${fi<A.items.length-1?`<button class="fdone" data-a="fgo" data-v="${fi+1}">Next: ${esc(exOf(A.items[fi+1].ex).name)} →</button>`:`<button class="fdone" data-a="finish">Finish workout</button>`}`}
-  <div class="fsets">${it.sets.map((x,k)=>`<span class="${x.done?'ok':''}${k===j?' cur':''}">${x.t==='w'?'W':workIdx(it,k)+1}${x.done?' · '+esc(setTxt(x,t)):''}</span>`).join('')}</div>
-  <div class="row" style="gap:6px"><button class="chip" data-a="addSet" data-i="${fi}">+ Set</button><button class="chip" data-a="swap" data-i="${fi}">Swap</button><button class="chip" data-a="exInfo" data-v="${esc(it.ex)}">How to</button><button class="chip" data-a="restPick" data-i="${fi}">Rest ${it.rest?mmss(it.rest):'off'}</button>${t==='wr'?`<button class="chip" data-a="plates" data-i="${fi}">Plates</button>`:''}</div>
+  <div class="fsets">${it.sets.map((x,k)=>`<button class="${x.done?'ok':''}${k===j?' cur':''}" data-a="setType" data-i="${fi}" data-j="${k}" aria-label="Set ${k+1}: change type or delete">${x.t==='w'?'W':x.t==='d'?'D':x.t==='f'?'F':workIdx(it,k)+1}${x.done?' · '+esc(setTxt(x,t)):''}</button>`).join('')}</div>
+  <div class="xs mut" style="margin-top:-4px">Tap a set to make it a warm-up, drop set or failure set, or to delete it.</div>
+  <div class="row" style="gap:6px">${s?`<button class="chip" data-a="exDone" data-i="${fi}">✓ Mark exercise done</button>`:''}<button class="chip" data-a="addSet" data-i="${fi}">+ Set</button>${t==='wr'?`<button class="chip" data-a="warm" data-i="${fi}">Warm-up sets</button>`:''}<button class="chip" data-a="swap" data-i="${fi}">Swap</button><button class="chip" data-a="exInfo" data-v="${esc(it.ex)}">How to</button><button class="chip" data-a="restPick" data-i="${fi}">Rest ${it.rest?mmss(it.rest):'off'}</button>${t==='wr'?`<button class="chip" data-a="plates" data-i="${fi}">Plates</button>`:''}</div>
  </div>
  <div class="row" style="margin-top:12px"><button class="btn sp" data-a="fgo" data-v="${fi-1}" ${fi===0?'disabled':''}>← Previous</button><button class="btn sp" data-a="fgo" data-v="${fi+1}" ${fi===A.items.length-1?'disabled':''}>Next →</button></div>
  <p class="xs mut" style="text-align:center">Swipe the card left or right to move between exercises.</p>`;
 }
 let FSW=null;
-document.addEventListener('pointerdown',e=>{const c=e.target.closest('#fcard');if(c&&!e.target.closest('input,button'))FSW={x:e.clientX,y:e.clientY}});
-document.addEventListener('pointerup',e=>{if(!FSW||!D.active)return;const dx=e.clientX-FSW.x,dy=e.clientY-FSW.y;FSW=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){const n=clamp((D.active.fi||0)+(dx<0?1:-1),0,D.active.items.length-1);if(n!==D.active.fi){D.active.fi=n;saveMain(800);render(true)}}});
+document.addEventListener('pointerdown',e=>{const c=e.target.closest('#fcard');FSW=c&&!e.target.closest('input,button')?{x:e.clientX,y:e.clientY,t:Date.now()}:null});
+document.addEventListener('pointercancel',()=>{FSW=null});
+document.addEventListener('pointerup',e=>{if(!FSW||!D.active||!D.active.focus)return;const dx=e.clientX-FSW.x,dy=e.clientY-FSW.y,old=Date.now()-FSW.t>1500;FSW=null;if(old||e.target.closest('button'))return;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){const n=clamp((D.active.fi||0)+(dx<0?1:-1),0,D.active.items.length-1);if(n!==D.active.fi){D.active.fi=n;saveMain(800);render(true)}}});
 /* ---------- first-time setup ---------- */
 const POOLS={
  gym:{squat:['squat','legpress'],hinge:['rdl','deadlift'],hpush:['bench','incdb'],vpush:['ohp','dbohp'],hpull:['row','cablerow'],vpull:['latpd','pullup'],lunge:['bss','lunge'],core:['plank','crunch'],curl:['curl','hammer'],tri:['pushdown','ohtri'],calves:['calf','scalf'],iso:['latraise','facepull'],rear:['facepull','rdelt'],legcurl:['legcurl','nordic']},
@@ -1332,7 +1351,7 @@ function suggest(it,skip){
   if(D.active&&D.active.deload&&!D.active.editId)return {w:roundW(w*.9),txt:`Last time ${fw(w)} ${U()} × ${lastTxt}. Deload: use about ${fw(roundW(w*.9))} ${U()} and stop well short of failure.`};
   if(top&&ws.every(s=>(s.r||0)>=top))return {w:roundW(w+incKg()),txt:`Last time ${fw(w)} ${U()} × ${lastTxt}. You hit the top of the range: try ${fw(roundW(w+incKg()))} ${U()}.`};
   return {w,txt:`Last time ${fw(w)} ${U()} × ${lastTxt}. Aim for one more rep at ${fw(w)} ${U()}.`};}
- if(t==='bw')return {txt:`Last time ${lastTxt} reps. Aim for one more.`};
+ if(t==='bw')return {txt:`Last time ${lastTxt}. Aim for one more rep.`};
  return {txt:`Last time ${lastTxt}.`};
 }
 function setRow(it,i,s,j,prevSets,sg){
@@ -1360,9 +1379,9 @@ function rWorkout(){
   return `<div class="ex${it.g?' ss':''}" data-exi="${i}"><div class="exh"><div class="sp"><h3 data-a="exInfo" data-v="${esc(it.ex)}">${esc(e.name)}</h3><div class="xs mut">${ss}${it.from?'Swapped from '+esc(exOf(it.from).name)+' · ':''}${esc(e.muscle)}${it.reps?' · target '+esc(it.reps)+(t==='dur'?'s':t==='cardio'?'':' reps'):''}</div></div>
   <div class="menu"><button class="ib drag" data-drag="${i}" aria-label="Drag to reorder">⠿</button><button class="ib" data-a="mv" data-i="${i}" data-v="-1" aria-label="Move up">↑</button><button class="ib" data-a="mv" data-i="${i}" data-v="1" aria-label="Move down">↓</button><button class="ib" data-a="rmEx" data-i="${i}" aria-label="Remove exercise">✕</button></div></div>
   ${A.back&&!A.deload&&i===0?`<div class="hint" style="color:var(--grnT)">Easing back in, week ${A.back.replace('/',' of ')}: lighter weights and fewer sets. Finish each set with 3–4 reps left.</div>`:''}${A.deload&&i===0?`<div class="hint" style="color:var(--redT)">Deload week: fewer sets and about 90% of your usual weight. Let your body catch up.</div>`:''}${sg?`<div class="hint">${esc(sg.txt)}</div>`:''}${formLine(it.ex)}
-  <div class="tools"><button class="chip" data-a="restPick" data-i="${i}">Rest ${it.rest?mmss(it.rest):'off'}</button>${t==='wr'?`<button class="chip" data-a="warm" data-i="${i}">Warm-up sets</button><button class="chip" data-a="plates" data-i="${i}">Plates</button>`:''}<button class="chip" data-a="swap" data-i="${i}">Swap</button><button class="chip" data-a="exInfo" data-v="${esc(it.ex)}">How to</button><button class="chip" data-a="ss" data-i="${i}" ${i===A.items.length-1?'disabled':''}>${it.g&&A.items[i+1]&&A.items[i+1].g===it.g?'Unlink superset':'Superset with next'}</button></div>
+  <div class="tools">${it.sets.some(x=>!x.done)?`<button class="chip" data-a="exDone" data-i="${i}">✓ Mark done</button>`:it.sets.length?`<span class="tag" style="background:var(--grn);color:var(--on)">Done ✓</span>`:''}<button class="chip" data-a="focusOn" data-v="${i}">Focus</button><button class="chip" data-a="restPick" data-i="${i}">Rest ${it.rest?mmss(it.rest):'off'}</button>${t==='wr'?`<button class="chip" data-a="warm" data-i="${i}">Warm-up sets</button><button class="chip" data-a="plates" data-i="${i}">Plates</button>`:''}<button class="chip" data-a="swap" data-i="${i}">Swap</button><button class="chip" data-a="exInfo" data-v="${esc(it.ex)}">How to</button><button class="chip" data-a="ss" data-i="${i}" ${i===A.items.length-1?'disabled':''}>${it.g&&A.items[i+1]&&A.items[i+1].g===it.g?'Unlink superset':'Superset with next'}</button></div>
   <table class="sets"><thead><tr><th>Set</th><th>Previous</th><th>${t==='wr'?U():t==='bw'||t==='dur'?'+'+U():'km'}</th><th>${t==='dur'?'Secs':t==='cardio'?'Min':'Reps'}</th><th>${t==='wr'||t==='bw'?'RPE':t==='dur'?'Timer':''}</th><th></th></tr></thead><tbody>${it.sets.map((s,j)=>setRow(it,i,s,j,prevSets,sg)).join('')}</tbody></table>
-  <button class="addset" data-a="addSet" data-i="${i}">+ Add set</button>
+  <button class="addset" data-a="addSet" data-i="${i}">+ Add set</button>${i===0?'<div class="xs mut" style="padding:0 12px">Tap a set number to make it a warm-up or delete it, or swipe the set left.</div>':''}
   <div style="padding:8px 12px 12px"><input data-in="exnote" data-i="${i}" id="note${i}" value="${esc(it.note)}" placeholder="Note for this exercise"></div></div>`}).join('')}
  <div class="row" style="margin-top:14px"><button class="btn b sp" data-a="addEx">Add exercise</button><button class="btn ghost" data-a="tools">Plate calculator</button></div>
  <label class="f" style="margin-top:14px"><span>Workout notes</span><textarea id="wnotes" data-in="wnotes" rows="3" placeholder="How it went, sleep, energy, anything sore">${esc(A.notes)}</textarea></label>
@@ -1380,11 +1399,17 @@ function tick(i,j){
  const b=bestsExcept(it.ex,A.editId);A.items.forEach((x,ii)=>{if(x.ex===it.ex)x.sets.forEach((y,jj)=>{if((ii<i||(ii===i&&jj<j))&&y.done)bestsAdd(b,y,t)})});
  s.pr=prevFor(it.ex,A.editId)?prCheck(b,s,t):[];if(s.pr.length)toast(`New PR · ${exOf(it.ex).name} · ${s.pr[0]}`,true);
  const nextInGroup=it.g&&A.items[i+1]&&A.items[i+1].g===it.g;
- if(it.rest>0&&!nextInGroup)startRest(it.rest);
+ if(it.rest>0&&!nextInGroup)startRest(it.rest,i);
  saveMain(800);render();
 }
-function startRest(sec){RT={end:Date.now()+sec*1000,dur:sec,fired:false};$('#rest').classList.add('on');tickClock()}
-function stopRest(){RT=null;$('#rest').classList.remove('on')}
+function restHTML(){if(!RT)return '';const it=D.active&&D.active.items[RT.i];
+ return `<div class="rbox" id="rbox"><div><div class="rl">Rest</div><b class="rtime">${mmss(Math.max(0,(RT.end-Date.now())/1000))}</b></div><div>${it?`<button class="rof" data-a="restPick" data-i="${RT.i}">of ${mmss(RT.dur)}</button>`:`<span class="rof">of ${mmss(RT.dur)}</span>`}</div><button class="rb" data-a="restAdd" data-v="-15">−15</button><button class="rb" data-a="restAdd" data-v="15">+15</button><button class="rb" data-a="restSkip">Skip</button><span class="rbar"><span class="rfill"></span></span></div>`}
+function restPaint(){const r=$('#rest');if(!RT){r.classList.remove('on');r.innerHTML='';document.querySelectorAll('.rbox').forEach(x=>x.remove());return}
+ const inView=view==='workout'&&document.getElementById('wclock');r.classList.toggle('on',!inView);if(!inView&&!r.firstChild)r.innerHTML=restHTML();if(inView)r.innerHTML='';
+ if(inView&&!document.querySelector('.wh .rbox')){const wh=document.querySelector('.wh');if(wh)wh.insertAdjacentHTML('beforeend',restHTML())}
+ const left=(RT.end-Date.now())/1000;document.querySelectorAll('.rbox').forEach(b=>{b.querySelector('.rtime').textContent=left>0?mmss(Math.ceil(left)):'GO';b.querySelector('.rfill').style.width=clamp(left/RT.dur*100,0,100)+'%';b.classList.toggle('go',left<=0);const o=b.querySelector('.rof');if(o)o.textContent=left>0?'of '+mmss(RT.dur):'Rest over'})}
+function startRest(sec,i){RT={start:Date.now(),end:Date.now()+sec*1000,dur:sec,fired:false,pip:null,i:i??null};document.querySelectorAll('.rbox').forEach(x=>x.remove());$('#rest').innerHTML='';restPaint()}
+function stopRest(){RT=null;restPaint()}
 function finishSheet(){
  const A=D.active,w=buildW(A);
  if(!w.items.length){toast('Log at least one set before finishing');return}
@@ -1610,14 +1635,15 @@ function render(force){
  pendingRender=false;applyTheme();renderNav();
  const y=window.scrollY;
  $('#view').innerHTML=view==='home'?rHome():view==='workout'?rWorkout():view==='history'?rHistory():view==='progress'?rProgress():rMore();
- window.scrollTo(0,y);drawProgress();drawCali();drawBody();
+ window.scrollTo(0,y);drawProgress();drawCali();drawBody();restPaint();
 }
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRender&&!(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('input,textarea')))render()},50));
 function go(v){view=v;if(v==='history'&&!calY){const n=new Date();calY=n.getFullYear();calM=n.getMonth()}render(true);window.scrollTo(0,0)}
 function tickClock(){
  const c=clk();['wclock','navclock','homeclock'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=c});
- if(RT){const left=(RT.end-Date.now())/1000;$('#resttime').textContent=left>0?mmss(left):'Go';$('#restfill').style.width=clamp(100-left/RT.dur*100,0,100)+'%';
-  if(left<=0&&!RT.fired){RT.fired=true;beep();toast('Rest over: next set');setTimeout(()=>{if(RT&&RT.fired)stopRest()},4000)}}
+ if(RT){const left=(RT.end-Date.now())/1000,sec=Math.ceil(left);restPaint();
+  if(left>0&&sec<=3&&RT.pip!==sec){RT.pip=sec;pip()}
+  if(left<=0&&!RT.fired){RT.fired=true;beep();setTimeout(()=>{if(RT&&RT.fired)stopRest()},6000)}}
  if(HT&&document.getElementById('htime')){const now=Date.now(),el=$('#htime');
   if(now<HT.t0){el.textContent=Math.ceil((HT.t0-now)/1000);$('#hstate').textContent='Get ready'}
   else{const sec=(now-HT.t0)/1000;el.textContent=mmss(sec);$('#hstate').textContent=HT.target&&sec>=HT.target?'Target reached: hold on or stop':'Holding';$('#hfill').style.width=(HT.target?Math.min(100,sec/HT.target*100):0)+'%';if(HT.target&&sec>=HT.target&&!HT.beeped){HT.beeped=true;beep()}}}
@@ -1637,9 +1663,9 @@ const act={
  sub:el=>{sub=el.dataset.v;render(true)},
  ptab:el=>{ptab=el.dataset.v;render(true)},
  themeFlip:()=>{D.settings.theme=isDark()?'light':'dark';saveMain(500);render(true)},
- focusOn:()=>{const A=D.active;A.focus=true;const k=A.items.findIndex(x=>x.sets.some(y=>!y.done));A.fi=k>=0?k:0;saveMain(800);render(true);window.scrollTo(0,0)},
- focusOff:()=>{D.active.focus=false;saveMain(800);render(true)},
- fgo:el=>{const n=+el.dataset.v;if(n<0||n>=D.active.items.length)return;D.active.fi=n;saveMain(800);render(true);window.scrollTo(0,0)},
+ focusOn:el=>{const A=D.active;A.focus=true;const k=el&&el.dataset.v!=null?+el.dataset.v:A.items.findIndex(x=>x.sets.some(y=>!y.done));A.fi=k>=0?k:0;saveMain(800);render(true);window.scrollTo(0,0)},
+ focusOff:()=>{const fi=D.active.fi||0;D.active.focus=false;saveMain(800);render(true);exScroll(fi)},
+ fgo:el=>{const n=+el.dataset.v;if(n<0||n>=D.active.items.length)return;D.active.fi=n;saveMain(800);render(true)},
  fstep:el=>{const A=D.active,fi=A.fi||0,it=A.items[fi],j=it.sets.findIndex(x=>!x.done);if(j<0)return;const s=it.sets[j],f=el.dataset.f,inp=document.getElementById(`s${fi}_${j}_${f}`);let cur=f==='w'?(s.w!=null?toU(s.w):num(inp&&inp.placeholder)):(s[f]??num(inp&&inp.placeholder));cur=Math.max(0,Math.round(((cur||0)+ +el.dataset.v)*100)/100);s[f]=f==='w'?fromU(cur):cur;if(inp)inp.value=f==='w'?fw(s.w):cur;saveMain(1200)},
  swap:el=>{SWP={i:+el.dataset.i,eq:'Any'};swapSheet()},
  swapEq:el=>{SWP.eq=el.dataset.v;swapSheet()},
@@ -1671,14 +1697,21 @@ const act={
  startEmpty:()=>{if(D.active)return go('workout');newActive(new Date().getHours()<12?'Morning workout':new Date().getHours()<17?'Afternoon workout':'Evening workout',null,[])},
  startTpl:el=>{if(D.active){toast('Finish or discard your current workout first');return go('workout')}const t=D.templates.find(x=>x.id===el.dataset.v);if(t){closeSheet();const pi=progInfo();newActive(t.name,t.id,t.items,!!(el.dataset.prog&&pi&&pi.deload))}},
  tick:el=>tick(+el.dataset.i,+el.dataset.j),
- setType:el=>{const s=D.active.items[+el.dataset.i].sets[+el.dataset.j],o=['n','w','d','f'];s.t=o[(o.indexOf(s.t)+1)%4];saveMain(800);render(true)},
+ setType:el=>{const i=+el.dataset.i,j=+el.dataset.j,it=D.active.items[i],s=it.sets[j];if(!s)return;
+  sheet(shHead(`${esc(exOf(it.ex).name)} · set ${j+1}`)+`<p class="mut" style="margin-top:-6px">${s.done?'Done: '+esc(setTxt(s,exOf(it.ex).type)):'Not done yet'}</p><div class="grid2">${[['n','Normal set'],['w','Warm-up set'],['d','Drop set'],['f','To failure']].map(([k,l])=>`<button class="btn${(s.t||'n')===k?' b':''}" data-a="setT" data-i="${i}" data-j="${j}" data-v="${k}">${l}</button>`).join('')}</div><p class="sm mut" style="margin:10px 0">Warm-up sets don't count towards your totals or records.</p><button class="btn danger full" data-a="delSet" data-i="${i}" data-j="${j}">Delete this set</button>`)},
+ setT:el=>{const s=D.active.items[+el.dataset.i].sets[+el.dataset.j];s.t=el.dataset.v;saveMain(800);closeSheet();render(true)},
+ delSet:el=>{const i=+el.dataset.i,j=+el.dataset.j,it=D.active.items[i],[gone]=it.sets.splice(j,1);saveMain(800);closeSheet();render(true);toast('Set deleted',false,()=>{it.sets.splice(j,0,gone);saveMain(800);render(true)})},
+ exDone:el=>{const A=D.active,i=+el.dataset.i,it=A.items[i],keep=it.sets.slice(),left=it.sets.filter(x=>!x.done).length;it.sets=it.sets.filter(x=>x.done);
+  const nx=A.items.findIndex((x,k)=>k>i&&x.sets.some(y=>!y.done)),nx2=nx>=0?nx:A.items.findIndex(x=>x.sets.some(y=>!y.done));if(A.focus&&nx2>=0)A.fi=nx2;saveMain(800);render(true);if(A.focus)fKeep();
+  toast(`${exOf(it.ex).name} done${left?`, ${left} unfinished set${left===1?'':'s'} removed`:''}`,false,()=>{it.sets=keep;saveMain(800);render(true)})},
+ frpe:el=>{const A=D.active,it=A.items[A.fi||0],j=it.sets.findIndex(x=>!x.done);if(j<0)return;const s=it.sets[j],v=+el.dataset.v;s.rpe=s.rpe===v?null:v;saveMain(800);el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===s.rpe))},
  addSet:el=>{const it=D.active.items[+el.dataset.i],l=it.sets[it.sets.length-1];it.sets.push({t:l&&l.t==='d'?'d':'n',w:l?l.w??null:null,r:l?l.r??null:null,s:l?l.s??null:null,km:l?l.km??null:null,min:l?l.min??null:null});saveMain(800);render(true)},
  mv:el=>{const i=+el.dataset.i,j=i+ +el.dataset.v,a=D.active.items;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];saveMain(800);render(true)},
  rmEx:el=>{const i=+el.dataset.i,a=D.active.items,gone=a.splice(i,1)[0];saveMain(800);render(true);toast(exOf(gone.ex).name+' removed',false,()=>{D.active&&D.active.items.splice(i,0,gone);saveMain(800);render(true)})},
  ss:el=>{const a=D.active.items,i=+el.dataset.i,x=a[i],y=a[i+1];if(!y)return;if(x.g&&y.g===x.g){y.g=null;if(!a.some((z,k)=>k!==i&&z.g===x.g))x.g=null}else{const g=x.g||String.fromCharCode(65+new Set(a.map(z=>z.g).filter(Boolean)).size);x.g=g;y.g=g}saveMain(800);render(true)},
  restPick:el=>{const i=+el.dataset.i;sheet(shHead('Rest timer')+`<p class="mut">Starts automatically when you tick a set of ${esc(exOf(D.active.items[i].ex).name)}.</p><div class="grid2">${[0,30,45,60,75,90,120,150,180,240,300].map(v=>`<button class="btn${D.active.items[i].rest===v?' b':''}" data-a="restSet" data-i="${i}" data-v="${v}">${v?mmss(v):'Off'}</button>`).join('')}</div>`)},
- restSet:el=>{D.active.items[+el.dataset.i].rest=+el.dataset.v;saveMain(800);closeSheet();render(true)},
- restAdd:el=>{if(!RT)return;RT.end+=+el.dataset.v*1000;RT.dur=Math.max(1,RT.dur+ +el.dataset.v);RT.fired=false;tickClock()},
+ restSet:el=>{const i=+el.dataset.i,v=+el.dataset.v;D.active.items[i].rest=v;if(RT&&RT.i===i){if(v){RT.dur=v;RT.end=RT.start+v*1000;RT.fired=RT.end<=Date.now();RT.pip=null}else stopRest()}saveMain(800);closeSheet();render(true);restPaint()},
+ restAdd:el=>{if(!RT)return;const v=+el.dataset.v;RT.end=Math.max(Date.now()+1000,RT.end+v*1000);RT.dur=Math.max(5,RT.dur+v);RT.fired=false;RT.pip=null;restPaint()},
  restSkip:stopRest,
  warm:el=>{const it=D.active.items[+el.dataset.i],sg=suggest(it,D.active.editId),ws=it.sets.find(s=>s.t!=='w'&&s.w!=null),W0=ws?ws.w:sg&&sg.w;
   if(!W0){toast('Enter your working weight first');return}
