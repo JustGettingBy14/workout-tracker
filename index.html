@@ -1084,11 +1084,13 @@ function bwReps(k){let r=0;sorted().filter(w=>w.date>=k&&w.date<addD(k,7)).forEa
 const GH_SC=['activity_and_fitness','sleep','health_metrics_and_measurements'].map(x=>'https://www.googleapis.com/auth/googlehealth.'+x+'.readonly').join(' ');
 const GH_ORIGIN=location.origin;
 let GHT=null,GHBUSY=false;
+const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
 const GH=()=>S().gh||{};
+const ghCid=()=>GH().cid||GH_CID;
 const ghOK=()=>!window.claude&&/^https:/.test(location.protocol);
 function ghLoad(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();let s=document.getElementById('gsi');if(!s){s=document.createElement('script');s.id='gsi';s.src='https://accounts.google.com/gsi/client';s.async=true;document.head.appendChild(s)}s.addEventListener('load',()=>res());s.addEventListener('error',()=>rej(new Error("Couldn't reach Google")))})}
 function ghToken(){if(GHT&&GHT.exp>Date.now()+60000)return Promise.resolve(GHT.tok);
- return new Promise((res,rej)=>{const go=()=>{try{const c=google.accounts.oauth2.initTokenClient({client_id:GH().cid,scope:GH_SC,callback:r=>{if(r&&r.access_token){GHT={tok:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};res(r.access_token)}else rej(new Error(r&&r.error_description||r&&r.error||'Sign-in was cancelled'))},error_callback:e=>rej(new Error(e&&e.type==='popup_closed'?'Sign-in window was closed':e&&e.type==='popup_failed_to_open'?'Your browser blocked the Google sign-in window':'Sign-in failed'))});c.requestAccessToken({prompt:GH().ok?'':'consent'})}catch(e){rej(e)}};
+ return new Promise((res,rej)=>{const go=()=>{try{const c=google.accounts.oauth2.initTokenClient({client_id:ghCid(),scope:GH_SC,callback:r=>{if(r&&r.access_token){GHT={tok:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};res(r.access_token)}else rej(new Error(r&&r.error_description||r&&r.error||'Sign-in was cancelled'))},error_callback:e=>rej(new Error(e&&e.type==='popup_closed'?'Sign-in window was closed':e&&e.type==='popup_failed_to_open'?'Your browser blocked the Google sign-in window':'Sign-in failed'))});c.requestAccessToken({prompt:GH().ok?'':'consent'})}catch(e){rej(e)}};
   if(window.google&&google.accounts&&google.accounts.oauth2)go();else ghLoad().then(go,rej)})}
 async function ghFetch(url,opt){const tok=await ghToken(),r=await fetch(url,{...(opt||{}),headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'}});if(r.status===401){GHT=null}if(!r.ok){let m='';try{const j=await r.json();m=j.error&&j.error.message||''}catch(e){}throw new Error(r.status+(m?': '+m:''))}return r.json()}
 const ghURL=t=>'https://health.googleapis.com/v4/users/me/dataTypes/'+t+'/dataPoints';
@@ -1137,13 +1139,13 @@ function ghSetup(){const o=GH_ORIGIN;sheet(shHead('Connect Fitbit / Google Healt
  <li>Under <b>Data access</b>, click <b>Add or remove scopes</b>, search for "googlehealth" and tick the three <b>.readonly</b> ones for <b>activity_and_fitness</b>, <b>sleep</b> and <b>health_metrics_and_measurements</b>. Save.</li>
  <li>Under <b>Clients</b>, click <b>Create client</b>, choose <b>Web application</b>, and under <b>Authorised JavaScript origins</b> add <b class="num">${esc(o)}</b>. Click <b>Create</b> and copy the <b>Client ID</b>.</li>
  <li>Paste it below and tap Connect. Google will warn that the app isn't verified: that's your own app, so tap <b>Continue</b>.</li></ol>
- <label class="f"><span>Client ID</span><input id="ghcid" value="${esc(GH().cid||'')}" placeholder="1234567890-abc...apps.googleusercontent.com" autocomplete="off"></label>
+ <label class="f"><span>Client ID</span><input id="ghcid" value="${esc(ghCid())}" placeholder="1234567890-abc...apps.googleusercontent.com" autocomplete="off"></label>
  <button class="btn b full" data-a="ghConnect" style="margin-top:10px">Connect</button>`)}
 function ghSettings(){if(!ghOK())return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">Open the phone version of this app (the GitHub link) to connect your Fitbit or Pixel Watch. Google's sign-in can't run inside Claude.</p>`;
- const g=GH();if(!g.cid)return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">Bring in steps, sleep, resting heart rate, weigh-ins and the workouts your watch records.</p><button class="btn b" data-a="ghSetupOpen">Connect Fitbit / Google Health</button>`;
+ const g=GH();if(!g.cid)return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">Bring in steps, sleep, resting heart rate, weigh-ins and the workouts your watch records.</p><div class="row"><button class="btn b" data-a="ghQuick">Connect Fitbit / Google Health</button><button class="btn ghost sm" data-a="ghSetupOpen">Use my own Client ID</button></div>`;
  return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">${esc(ghAgo())}${g.err?' · last problem: '+esc(g.err):''}</p><label class="row" style="min-height:44px"><input type="checkbox" data-in="ghEx" ${g.noEx?'':'checked'} style="width:22px;height:22px"> Add workouts my watch records (walks under 30 minutes are skipped)</label><div class="row"><button class="btn b" data-a="ghSync">Sync now</button><button class="btn" data-a="ghSetupOpen">Change Client ID</button><button class="btn danger" data-a="ghOff">Disconnect</button></div>`}
 function rHealth(){const g=GH(),hd=g.days||{},ks=Object.keys(hd).sort();
- if(!g.cid)return `<div class="sec"><h2>Health</h2><p class="mut">Connect your Fitbit or Pixel Watch in Me › Settings to see steps, sleep and resting heart rate here.</p>${ghOK()?'<button class="btn b" data-a="ghSetupOpen">Connect Fitbit / Google Health</button>':''}</div>`;
+ if(!g.cid)return `<div class="sec"><h2>Health</h2><p class="mut">Connect your Fitbit or Pixel Watch in Me › Settings to see steps, sleep and resting heart rate here.</p>${ghOK()?'<button class="btn b" data-a="ghQuick">Connect Fitbit / Google Health</button>':''}</div>`;
  const last=ks.slice(-30),avg=k=>{const v=last.map(d=>hd[d][k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
  return `<div class="sec"><div class="row"><h2 class="sp">Health</h2>${ghOK()?'<button class="btn sm" data-a="ghSync">Sync</button>':''}</div><p class="sm mut">${esc(ghAgo())}. Averages over the last 30 days: ${avg('steps')!=null?Math.round(avg('steps')).toLocaleString('en-GB')+' steps':'no steps'}, ${avg('sleep')!=null?hmin(avg('sleep'))+' sleep':'no sleep'}, ${avg('rhr')!=null?Math.round(avg('rhr'))+' bpm resting':'no resting heart rate'}.</p>
  <h3 style="margin-top:12px">Steps</h3><div class="fig" id="hfig1" style="min-height:160px"><svg></svg></div><h3 style="margin-top:12px">Sleep</h3><div class="fig" id="hfig2" style="min-height:160px"><svg></svg></div><h3 style="margin-top:12px">Resting heart rate</h3><div class="fig" id="hfig3" style="min-height:160px"><svg></svg></div></div>`}
@@ -1779,6 +1781,7 @@ const act={
  ghSetupOpen:()=>ghSetup(),
  ghConnect:()=>{const v=($('#ghcid').value||'').trim();if(!/\.apps\.googleusercontent\.com$/.test(v)){toast('That should end in .apps.googleusercontent.com');return}D.settings.gh={...GH(),cid:v,ok:false};GHT=null;saveMain(0);closeSheet();render(true);ghSync()},
  ghSync:()=>ghSync(),
+ ghQuick:()=>{D.settings.gh={...GH(),cid:GH_CID,ok:false};GHT=null;saveMain(0);render(true);ghSync()},
  ghOff:()=>{try{if(GHT&&window.google)google.accounts.oauth2.revoke(GHT.tok,()=>{})}catch(e){}GHT=null;D.settings.gh=null;saveMain(0);render(true);toast('Disconnected. Workouts already brought in stay in your history.')},
  sportOpen:()=>sportSheet(),
  spEx:el=>{SP.ex=el.dataset.v;spShow()},
