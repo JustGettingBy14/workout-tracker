@@ -135,6 +135,11 @@ table{border-collapse:collapse;width:100%;font-size:15px}th{text-align:left;font
 .exh h3:hover{text-decoration:underline}
 .hint{font-size:14px;color:var(--bluT);padding:0 12px 6px}
 .tools{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 8px}
+.lnk{border:0;background:none;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.exh .chip{min-height:36px;padding:0 10px}
+.exrow{display:flex;gap:12px;align-items:center;width:100%;padding:12px 14px;border:0;background:none;text-align:left;color:var(--ink);cursor:pointer;font:inherit}
+.okc{flex:none;width:30px;height:30px;border-radius:50%;background:var(--grn);color:var(--on);display:grid;place-items:center;font-weight:900}
+.mlist{display:grid;gap:6px}.mlist .btn{justify-content:flex-start;text-align:left;width:100%}
 .sets{width:100%;border-collapse:collapse}
 .sets th{font-size:12px;border:0;padding:4px 3px;text-align:center}
 .sets td{border:0;padding:3px;text-align:center}
@@ -946,6 +951,8 @@ async function flush(k){
  }catch(e){const c=e&&e.code;if(c==='quota_exceeded')toast('Storage is full, that change was not saved');else if(store==='db'&&(c==='invalid_argument'||c==='not_granted'||c==='revoked'||c==='capability_disabled')){store='local';try{localStorage.setItem('workout-tracker',JSON.stringify({D,W}))}catch(x){}toast("You can't save to this shared page, so your workouts are saved on this device instead.")}else setTimeout(()=>queue(k),3000)}
  writing[k]=false;if(again[k]){again[k]=false;flush(k)}
 }
+function flushAll(){for(const k of Object.keys(timers)){clearTimeout(timers[k]);flush(k)}}
+addEventListener('pagehide',flushAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)flushAll()});
 function leaveSample(){if(!SAMPLE)return;SAMPLE=false;W={};D.body=[];bump();queue('main',0)}
 const saveMain=ms=>{leaveSample();queue('main',ms)};
 const saveW=id=>{leaveSample();bump();queue('w:'+id,0)};
@@ -1373,16 +1380,18 @@ function rWorkout(){
  const st=wStats({...A,end:Date.now()});
  if(A.focus&&A.items.length)return rFocus(A,st);
  return `<div class="wh"><div class="sp"><input id="wname" data-in="wname" value="${esc(A.name)}" aria-label="Workout name"><div class="xs mut">${A.editId?'Editing a saved workout · ':''}${st.sets} sets · ${short(toU(st.vol))} ${U()}</div></div><span class="clock" id="wclock">${clk()}</span><button class="btn" data-a="focusOn" aria-label="Focus mode, one exercise at a time">Focus</button><button class="btn p" data-a="finish">Finish</button></div>
+ ${A.back&&!A.deload?`<div class="hint" style="color:var(--grnT);padding:10px 4px 0">Easing back in, week ${A.back.replace('/',' of ')}: lighter weights and fewer sets. Finish each set with 3–4 reps left.</div>`:''}${A.deload?`<div class="hint" style="color:var(--redT);padding:10px 4px 0">Deload week: fewer sets and about 90% of your usual weight.</div>`:''}
  ${A.items.map((it,i)=>{
   const e=exOf(it.ex),p=prevFor(it.ex,A.editId),prevSets=p?p.it.sets.filter(s=>s.t!=='w'):[],sg=suggest(it,A.editId),t=e.type;
   const ss=it.g?`<span class="tag" style="background:var(--yel);color:#111">Superset ${esc(it.g)}</span> `:'';
-  return `<div class="ex${it.g?' ss':''}" data-exi="${i}"><div class="exh"><div class="sp"><h3 data-a="exInfo" data-v="${esc(it.ex)}">${esc(e.name)}</h3><div class="xs mut">${ss}${it.from?'Swapped from '+esc(exOf(it.from).name)+' · ':''}${esc(e.muscle)}${it.reps?' · target '+esc(it.reps)+(t==='dur'?'s':t==='cardio'?'':' reps'):''}</div></div>
-  <div class="menu"><button class="ib drag" data-drag="${i}" aria-label="Drag to reorder">⠿</button><button class="ib" data-a="mv" data-i="${i}" data-v="-1" aria-label="Move up">↑</button><button class="ib" data-a="mv" data-i="${i}" data-v="1" aria-label="Move down">↓</button><button class="ib" data-a="rmEx" data-i="${i}" aria-label="Remove exercise">✕</button></div></div>
-  ${A.back&&!A.deload&&i===0?`<div class="hint" style="color:var(--grnT)">Easing back in, week ${A.back.replace('/',' of ')}: lighter weights and fewer sets. Finish each set with 3–4 reps left.</div>`:''}${A.deload&&i===0?`<div class="hint" style="color:var(--redT)">Deload week: fewer sets and about 90% of your usual weight. Let your body catch up.</div>`:''}${sg?`<div class="hint">${esc(sg.txt)}</div>`:''}${formLine(it.ex)}
-  <div class="tools">${it.sets.some(x=>!x.done)?`<button class="chip" data-a="exDone" data-i="${i}">✓ Mark done</button>`:it.sets.length?`<span class="tag" style="background:var(--grn);color:var(--on)">Done ✓</span>`:''}<button class="chip" data-a="focusOn" data-v="${i}">Focus</button><button class="chip" data-a="restPick" data-i="${i}">Rest ${it.rest?mmss(it.rest):'off'}</button>${t==='wr'?`<button class="chip" data-a="warm" data-i="${i}">Warm-up sets</button><button class="chip" data-a="plates" data-i="${i}">Plates</button>`:''}<button class="chip" data-a="swap" data-i="${i}">Swap</button><button class="chip" data-a="exInfo" data-v="${esc(it.ex)}">How to</button><button class="chip" data-a="ss" data-i="${i}" ${i===A.items.length-1?'disabled':''}>${it.g&&A.items[i+1]&&A.items[i+1].g===it.g?'Unlink superset':'Superset with next'}</button></div>
+  const done=it.sets.length&&it.sets.every(x=>x.done),ws=it.sets.filter(x=>x.done&&x.t!=='w');
+  if(done&&!it.open)return `<div class="ex exc${it.g?' ss':''}" data-exi="${i}"><button class="exrow" data-a="exOpen" data-i="${i}"><span class="okc">✓</span><span class="sp"><b>${esc(e.name)}</b><span class="xs mut" style="display:block">${ws.length} set${ws.length===1?'':'s'}${ws.length?' · '+esc(ws.slice(0,4).map(x=>setTxt(x,t)).join(', '))+(ws.length>4?'…':''):''}</span></span><span class="xs mut">Edit</span></button></div>`;
+  return `<div class="ex${it.g?' ss':''}" data-exi="${i}"><div class="exh"><div class="sp"><h3 data-a="exInfo" data-v="${esc(it.ex)}">${esc(e.name)}</h3><div class="xs mut">${ss}${it.from?'Swapped from '+esc(exOf(it.from).name)+' · ':''}${it.reps?esc(it.reps)+(t==='dur'?'s':t==='cardio'?'':' reps')+' · ':''}<button class="lnk" data-a="restPick" data-i="${i}">rest ${it.rest?mmss(it.rest):'off'}</button></div></div>
+  ${it.sets.some(x=>!x.done)&&it.sets.some(x=>x.done)?`<button class="chip" data-a="exDone" data-i="${i}" aria-label="Mark ${esc(e.name)} done">✓ Done</button>`:done?`<button class="chip" data-a="exOpen" data-i="${i}">Hide</button>`:''}<button class="ib" data-a="exMenu" data-i="${i}" aria-label="More for ${esc(e.name)}">⋯</button><button class="ib drag" data-drag="${i}" aria-label="Drag to reorder">⠿</button></div>
+  ${sg?`<div class="hint">${esc(sg.txt)}</div>`:''}
   <table class="sets"><thead><tr><th>Set</th><th>Previous</th><th>${t==='wr'?U():t==='bw'||t==='dur'?'+'+U():'km'}</th><th>${t==='dur'?'Secs':t==='cardio'?'Min':'Reps'}</th><th>${t==='wr'||t==='bw'?'RPE':t==='dur'?'Timer':''}</th><th></th></tr></thead><tbody>${it.sets.map((s,j)=>setRow(it,i,s,j,prevSets,sg)).join('')}</tbody></table>
-  <button class="addset" data-a="addSet" data-i="${i}">+ Add set</button>${i===0?'<div class="xs mut" style="padding:0 12px">Tap a set number to make it a warm-up or delete it, or swipe the set left.</div>':''}
-  <div style="padding:8px 12px 12px"><input data-in="exnote" data-i="${i}" id="note${i}" value="${esc(it.note)}" placeholder="Note for this exercise"></div></div>`}).join('')}
+  <button class="addset" data-a="addSet" data-i="${i}">+ Add set</button>
+  ${it.note||it.showNote?`<div style="padding:0 12px 12px"><input data-in="exnote" data-i="${i}" id="note${i}" value="${esc(it.note)}" placeholder="Note for this exercise"></div>`:''}</div>`}).join('')}
  <div class="row" style="margin-top:14px"><button class="btn b sp" data-a="addEx">Add exercise</button><button class="btn ghost" data-a="tools">Plate calculator</button></div>
  <label class="f" style="margin-top:14px"><span>Workout notes</span><textarea id="wnotes" data-in="wnotes" rows="3" placeholder="How it went, sleep, energy, anything sore">${esc(A.notes)}</textarea></label>
  <div class="row" style="margin-top:14px"><button class="btn danger" data-a="discard">${A.editId?'Cancel editing':'Discard workout'}</button></div>`;
@@ -1408,8 +1417,9 @@ function restPaint(){const r=$('#rest');if(!RT){r.classList.remove('on');r.inner
  const inView=view==='workout'&&document.getElementById('wclock');r.classList.toggle('on',!inView);if(!inView&&!r.firstChild)r.innerHTML=restHTML();if(inView)r.innerHTML='';
  if(inView&&!document.querySelector('.wh .rbox')){const wh=document.querySelector('.wh');if(wh)wh.insertAdjacentHTML('beforeend',restHTML())}
  const left=(RT.end-Date.now())/1000;document.querySelectorAll('.rbox').forEach(b=>{b.querySelector('.rtime').textContent=left>0?mmss(Math.ceil(left)):'GO';b.querySelector('.rfill').style.width=clamp(left/RT.dur*100,0,100)+'%';b.classList.toggle('go',left<=0);const o=b.querySelector('.rof');if(o)o.textContent=left>0?'of '+mmss(RT.dur):'Rest over'})}
-function startRest(sec,i){RT={start:Date.now(),end:Date.now()+sec*1000,dur:sec,fired:false,pip:null,i:i??null};document.querySelectorAll('.rbox').forEach(x=>x.remove());$('#rest').innerHTML='';restPaint()}
-function stopRest(){RT=null;restPaint()}
+function rtSave(){if(D.active){D.active.rt=RT&&!RT.fired?{start:RT.start,end:RT.end,dur:RT.dur,i:RT.i}:null;saveMain(800)}}
+function startRest(sec,i){RT={start:Date.now(),end:Date.now()+sec*1000,dur:sec,fired:false,pip:null,i:i??null};document.querySelectorAll('.rbox').forEach(x=>x.remove());$('#rest').innerHTML='';restPaint();rtSave()}
+function stopRest(){const had=!!RT;RT=null;restPaint();if(had&&D.active&&D.active.rt)rtSave()}
 function finishSheet(){
  const A=D.active,w=buildW(A);
  if(!w.items.length){toast('Log at least one set before finishing');return}
@@ -1641,6 +1651,7 @@ document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRender&&!(doc
 function go(v){view=v;if(v==='history'&&!calY){const n=new Date();calY=n.getFullYear();calM=n.getMonth()}render(true);window.scrollTo(0,0)}
 function tickClock(){
  const c=clk();['wclock','navclock','homeclock'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=c});
+ if(!RT&&D.active&&D.active.rt&&D.active.rt.end>Date.now()){const r=D.active.rt;RT={...r,fired:false,pip:null}}
  if(RT){const left=(RT.end-Date.now())/1000,sec=Math.ceil(left);restPaint();
   if(left>0&&sec<=3&&RT.pip!==sec){RT.pip=sec;pip()}
   if(left<=0&&!RT.fired){RT.fired=true;beep();setTimeout(()=>{if(RT&&RT.fired)stopRest()},6000)}}
@@ -1652,6 +1663,11 @@ setInterval(tickClock,250);
 
 /* ================= actions ================= */
 const act={
+ exOpen:el=>{const it=D.active.items[+el.dataset.i];it.open=!it.open;render(true)},
+ exMenu:el=>{const i=+el.dataset.i,A=D.active,it=A.items[i],t=exOf(it.ex).type,b=(op,l,v,cls)=>`<button class="btn${cls?' '+cls:''}" data-a="exM" data-op="${op}" data-i="${i}" ${v!=null?`data-v="${esc(v)}"`:''}>${l}</button>`;
+  sheet(shHead(esc(exOf(it.ex).name))+`<div class="mlist">${b('focusOn','Focus on this exercise',i)}${t==='wr'?b('warm','Add warm-up sets')+b('plates','Plate calculator'):''}${b('swap','Swap for a different exercise')}${b('exInfo','How to do it',it.ex)}${b('restPick','Rest timer: '+(it.rest?mmss(it.rest):'off'))}${b('noteOn',it.note?'Edit note':'Add a note')}${i<A.items.length-1?b('ss',it.g&&A.items[i+1].g===it.g?'Unlink superset':'Superset with the next exercise'):''}${i>0?b('mv','Move up',-1):''}${i<A.items.length-1?b('mv','Move down',1):''}${it.sets.some(x=>!x.done)?b('exDone','Mark exercise done'):''}${b('rmEx','Remove from this workout',null,'danger')}</div>`)},
+ exM:el=>{const op=el.dataset.op;closeSheet();act[op](el)},
+ noteOn:el=>{const i=+el.dataset.i;D.active.items[i].showNote=true;render(true);const n=document.getElementById('note'+i);if(n)n.focus()},
  backOpen:()=>backSheet(),
  backPick:el=>{const N=+el.dataset.v;el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===el));$('#backPlan').innerHTML=backPlan(N);$('#backGo').dataset.v=N},
  backGo:el=>{D.settings.back={start:today(),weeks:+el.dataset.v};saveMain(0);closeSheet();render(true);toast(`Easing back in over ${el.dataset.v} weeks. Your next workouts start lighter.`)},
@@ -1710,8 +1726,8 @@ const act={
  rmEx:el=>{const i=+el.dataset.i,a=D.active.items,gone=a.splice(i,1)[0];saveMain(800);render(true);toast(exOf(gone.ex).name+' removed',false,()=>{D.active&&D.active.items.splice(i,0,gone);saveMain(800);render(true)})},
  ss:el=>{const a=D.active.items,i=+el.dataset.i,x=a[i],y=a[i+1];if(!y)return;if(x.g&&y.g===x.g){y.g=null;if(!a.some((z,k)=>k!==i&&z.g===x.g))x.g=null}else{const g=x.g||String.fromCharCode(65+new Set(a.map(z=>z.g).filter(Boolean)).size);x.g=g;y.g=g}saveMain(800);render(true)},
  restPick:el=>{const i=+el.dataset.i;sheet(shHead('Rest timer')+`<p class="mut">Starts automatically when you tick a set of ${esc(exOf(D.active.items[i].ex).name)}.</p><div class="grid2">${[0,30,45,60,75,90,120,150,180,240,300].map(v=>`<button class="btn${D.active.items[i].rest===v?' b':''}" data-a="restSet" data-i="${i}" data-v="${v}">${v?mmss(v):'Off'}</button>`).join('')}</div>`)},
- restSet:el=>{const i=+el.dataset.i,v=+el.dataset.v;D.active.items[i].rest=v;if(RT&&RT.i===i){if(v){RT.dur=v;RT.end=RT.start+v*1000;RT.fired=RT.end<=Date.now();RT.pip=null}else stopRest()}saveMain(800);closeSheet();render(true);restPaint()},
- restAdd:el=>{if(!RT)return;const v=+el.dataset.v;RT.end=Math.max(Date.now()+1000,RT.end+v*1000);RT.dur=Math.max(5,RT.dur+v);RT.fired=false;RT.pip=null;restPaint()},
+ restSet:el=>{const i=+el.dataset.i,v=+el.dataset.v;D.active.items[i].rest=v;if(RT&&RT.i===i){if(v){RT.dur=v;RT.end=RT.start+v*1000;RT.fired=RT.end<=Date.now();RT.pip=null;rtSave()}else stopRest()}saveMain(800);closeSheet();render(true);restPaint()},
+ restAdd:el=>{if(!RT)return;const v=+el.dataset.v;RT.end=Math.max(Date.now()+1000,RT.end+v*1000);RT.dur=Math.max(5,RT.dur+v);RT.fired=false;RT.pip=null;restPaint();rtSave()},
  restSkip:stopRest,
  warm:el=>{const it=D.active.items[+el.dataset.i],sg=suggest(it,D.active.editId),ws=it.sets.find(s=>s.t!=='w'&&s.w!=null),W0=ws?ws.w:sg&&sg.w;
   if(!W0){toast('Enter your working weight first');return}
