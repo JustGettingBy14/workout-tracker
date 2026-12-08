@@ -1030,7 +1030,8 @@ function coachMsg(n){
  if(D.active)parts.push(`You're partway through ${D.active.name}. Jump back in when you're ready.`);
  else if(n){parts.push(`${n.t.name} ${when}.`);
   for(const it of n.t.items){if(exOf(it.ex).type!=='wr')continue;const p=prevFor(it.ex),sg=suggest(it);if(p&&sg&&sg.w!=null){const ws=workSets(p.it),top=ws.reduce((a,x)=>(x.w||0)>(a.w||0)?x:a,ws[0]);parts.push(`Last time ${exOf(it.ex).name.toLowerCase()} was ${fw(top.w)} ${U()} for ${top.r}, so try ${fw(sg.w)} ${U()}.`);break}}
-  if(n.pi&&n.pi.deload)parts.push("It's a deload week, so keep it light.");}
+  if(n.pi&&n.pi.deload)parts.push("It's a deload week, so keep it light.");
+  const bi=backInfo();if(bi)parts.push(`You're easing back in (week ${bi.wk} of ${bi.weeks}), so keep it comfortable.`);}
  else parts.push('Pick a template or start an empty workout below.');
  const f=fresh(),low=f.filter(x=>x[1]<50).map(x=>x[0].toLowerCase()),ok=f.filter(x=>x[1]>=95).map(x=>x[0].toLowerCase());
  if(low.length)parts.push(`${low.slice(0,2).join(' and ')} ${low.length===1?'needs':'need'} another day.`);else if(sorted().length)parts.push('Everything is recovered.');
@@ -1051,7 +1052,7 @@ function rHome(){
  const recent=[];sorted().reverse().some(w=>{(C().byW[w.id]||[]).forEach(p=>recent.push({w,p}));return recent.length>=6});
  const up=!D.active&&n?`<div class="upn${n.pi&&n.pi.deload?' dl':''}" style="margin-top:14px"><div class="xs" style="font-weight:800;opacity:.8">${n.pi?esc(n.pi.P.name||'Your program')+' · '+(n.pi.deload?'deload week':'week '+n.pi.wk+' of '+n.pi.P.weeks):'Up next · the one you did longest ago'}</div><h3>${esc(n.t.name)}</h3><div class="sm" style="font-weight:700">${esc(n.t.items.map(i=>exOf(i.ex).name).join(', '))}</div><div class="row" style="flex-wrap:nowrap;margin-top:12px;gap:8px"><button class="go2" style="margin:0;flex:1" data-a="startTpl" ${n.pi?'data-prog="1"':''} data-v="${n.t.id}">Let's go · about ${estMin(n.t.items)} min</button><button class="go2" style="margin:0;width:auto;padding:0 16px;background:rgba(16,15,21,.15);color:var(--on)" data-a="timeTpl" data-v="${n.t.id}" ${n.pi?'data-prog="1"':''}>Short on time?</button></div></div>`:'';
  return `<header class="hd"><div class="logo" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#100f15" stroke-width="2.6" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12"/></svg></div><div class="sp"><div class="sm mut">${esc(fmtD(t,{weekday:'long',day:'numeric',month:'long'}))}</div><h1>${greet}</h1></div><button class="modeb" data-a="themeFlip" aria-label="${isDark()?'Switch to day mode':'Switch to night mode'}">${isDark()?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'}</button></header>
- <div class="bub">${esc(coachMsg(n))}</div>
+ <div class="bub">${esc(coachMsg(n))}</div>${backCard()}
  ${D.active?`<button class="resume" data-a="nav" data-v="workout"><div class="sp"><div class="sm">Workout in progress</div><h3>${esc(D.active.name)}</h3></div><b class="num" style="font-size:26px" id="homeclock">${clk()}</b></button>`:''}
  <div class="rings">${ringsSvg(wi.ws.length/g,pv?wi.vol/pv:(wi.vol?1:0),preps?reps/preps:(reps?1:0))}<div class="rs"><div><b style="color:var(--redT)">${wi.ws.length} of ${g}</b><span>workouts this week</span></div><div><b style="color:var(--grnT)">${short(toU(wi.vol))} ${U()}</b><span>lifted${pv?`, ${short(toU(pv))} last week`:' this week'}</span></div><div><b style="color:var(--bluT)">${reps}</b><span>bodyweight reps${preps?`, ${preps} last week`:''}</span></div></div></div>
  <div class="days">${days}</div>
@@ -1168,7 +1169,8 @@ function prefill(it,skip){
  if(!S().prefill)return;const t=exOf(it.ex).type,p=prevFor(it.ex,skip),sg=suggest(it,skip),prev=p?workSets(p.it):[];
  const [lo,hi]=String(it.reps||'').split('-').map(Number);let k=0;
  it.sets.forEach(s=>{if(s.t==='w'||s.done)return;const pv=prev[k]||prev[prev.length-1];k++;
-  if(t==='wr'){if(s.w==null&&sg&&sg.w!=null)s.w=sg.w;else if(s.w==null&&pv)s.w=pv.w??null;if(s.r==null&&pv)s.r=pv.r??null}
+  if(sg&&sg.r!=null&&t==='bw'&&s.r==null)s.r=sg.r;if(sg&&sg.s!=null&&t==='dur'&&s.s==null)s.s=sg.s;
+  if(t==='wr'){if(s.w==null&&sg&&sg.w!=null)s.w=sg.w;else if(s.w==null&&pv)s.w=pv.w??null;if(s.r==null&&sg&&sg.r!=null)s.r=sg.r;else if(s.r==null&&pv)s.r=pv.r??null}
   else if(t==='bw'){if(s.r==null)s.r=pv&&pv.r!=null?pv.r:(lo||null);if(s.w==null&&pv&&pv.w)s.w=pv.w}
   else if(t==='dur'){if(s.s==null)s.s=pv&&pv.s!=null?pv.s:(hi||lo||null)}
   else if(pv){if(s.km==null)s.km=pv.km??null;if(s.min==null)s.min=pv.min??null}});
@@ -1214,7 +1216,7 @@ function rFocus(A,st){
  <div class="fcard" id="fcard">
   <div class="xs mut" style="font-weight:800">Exercise ${fi+1} of ${A.items.length}${it.g?' · superset '+esc(it.g):''}</div>
   <h1 class="fname" data-a="exInfo" data-v="${esc(it.ex)}">${esc(e.name)}</h1>
-  ${A.deload?'<div class="sm" style="color:var(--redT);font-weight:700">Deload week: go lighter today.</div>':''}${sg?`<div class="sm" style="color:var(--bluT);font-weight:700">${esc(sg.txt)}</div>`:''}${formLine(it.ex).replace('class="cue"','class="cue" style="padding:0"')}
+  ${A.back&&!A.deload?'<div class="sm" style="color:var(--grnT);font-weight:700">Easing back in: go lighter today.</div>':''}${A.deload?'<div class="sm" style="color:var(--redT);font-weight:700">Deload week: go lighter today.</div>':''}${sg?`<div class="sm" style="color:var(--bluT);font-weight:700">${esc(sg.txt)}</div>`:''}${formLine(it.ex).replace('class="cue"','class="cue" style="padding:0"')}
   ${s?`<div class="fset">${s.t==='w'?'Warm-up set':'Set '+(workIdx(it,j)+1)+' of '+nWork}${pv?' · last time '+esc(setTxt(pv,t)):''}</div>
   <div class="fgrid">${fields.map(big).join('')}</div>
   ${t==='dur'?`<button class="btn b full" data-a="hold" data-i="${fi}" data-j="${j}" style="min-height:52px;margin-bottom:8px">▶ Start hold timer</button>`:''}
@@ -1293,16 +1295,39 @@ function obBuild(){
 
 /* ================= WORKOUT ================= */
 function newActive(name,tpl,items,deload){
- leaveSample();
- D.active={id:uid0('w'),name,tpl:tpl||null,start:Date.now(),notes:'',deload:!!deload,items:items.map(it=>({ex:it.ex,rest:it.rest??S().rest,reps:it.reps||'',g:it.g||null,note:'',sets:(it.preset||Array.from({length:deload?Math.max(1,Math.round((it.sets||1)*.6)):(it.sets||1)},()=>({t:'n'})))}))};
+ leaveSample();const BI=backInfo();
+ D.active={id:uid0('w'),name,tpl:tpl||null,start:Date.now(),notes:'',deload:!!deload,items:items.map(it=>({ex:it.ex,rest:it.rest??S().rest,reps:it.reps||'',g:it.g||null,note:'',sets:(it.preset||Array.from({length:deload?Math.max(1,Math.round((it.sets||1)*.6)):BI&&BI.setF<1&&exOf(it.ex).type!=='cardio'?Math.max(Math.min(2,it.sets||1),Math.round((it.sets||1)*BI.setF)):(it.sets||1)},()=>({t:'n'})))}))};if(BI&&!deload)D.active.back=BI.wk+'/'+BI.weeks;
  D.active.items.forEach(it=>prefill(it));
  saveMain(0);keepAwake(true);go('workout');
 }
+/* ---------- easing back in after a break ---------- */
+function backInfo(){const b=S().back;if(!b||!b.start)return null;const d=Math.floor((parse(today())-parse(b.start))/864e5);if(d<0||d>=b.weeks*7)return null;const wk=Math.floor(d/7)+1,N=b.weeks;
+ return {wk,weeks:N,start:b.start,f:Math.round((.6+.3*(wk-1)/Math.max(1,N-1))*100)/100,setF:wk===1?.6:wk===2&&N>2?.8:wk===2?.8:1}}
+function lastTrainDate(){const a=sorted();return a.length?a[a.length-1].date:null}
+function gapDays(){const l=lastTrainDate();return l?Math.floor((parse(today())-parse(l))/864e5):0}
+function backPre(ex){const bi=S().back;if(!bi)return null;const h=(C().hist[ex]||[]).filter(x=>x.w.date<bi.start&&workSets(x.it).length);return h.length?h[h.length-1]:null}
+function backSheet(){const g=gapDays(),rec=g>=84?4:g>=35?3:g>=21?2:3;
+ sheet(shHead('Ease back in')+`<p class="mut" style="margin-top:-6px">After a break your muscles come back quicker than your joints and tendons do, so it's easy to overdo it in the first sessions. This builds you back up over a few weeks, starting from the weights you used before the break.</p>
+ <h3 style="margin-top:14px">How long have you been away?</h3><div class="seg" style="margin-top:8px">${[[2,'3–5 weeks'],[3,'1–3 months'],[4,'3+ months']].map(([w,l])=>`<button data-a="backPick" data-v="${w}" aria-pressed="${w===rec}">${l}</button>`).join('')}</div>
+ <div id="backPlan" style="margin-top:12px">${backPlan(rec)}</div>
+ <button class="btn b full" data-a="backGo" data-v="${rec}" id="backGo" style="margin-top:12px">Start easing back in today</button>
+ ${S().back?`<button class="btn ghost full" data-a="backOff" style="margin-top:8px">Stop easing back in</button>`:''}`,{k:'back'})}
+function backPlan(N){let r='';for(let wk=1;wk<=N;wk++){const f=Math.round((.6+.3*(wk-1)/Math.max(1,N-1))*100),sf=wk===1?'About two thirds of your usual sets':wk===2?'Most of your usual sets':'All your sets';r+=`<div class="row" style="flex-wrap:nowrap;padding:8px 0;border-top:1px solid var(--line)"><b style="width:70px">Week ${wk}</b><span class="sm" style="flex:1">About ${f}% of your old weights and reps. ${sf}. Stop with 3–4 reps left in the tank.</span></div>`}
+ return r+`<p class="sm mut" style="margin-top:6px">After week ${N} the app goes back to normal and starts adding weight again. Bodyweight exercises scale the reps, and holds scale the time.</p>`}
+function backCard(){if(D.active)return '';const bi=backInfo();
+ if(bi)return `<div class="card" style="margin-top:14px;border:2px solid var(--grn)"><div class="row"><h3 class="sp" style="font-size:20px">Easing back in</h3><span class="tag">Week ${bi.wk} of ${bi.weeks}</span></div><p class="sm" style="margin:4px 0 8px">Suggestions are set to about ${Math.round(bi.f*100)}% of what you lifted before your break${bi.setF<1?', with fewer sets':''}. Finish each set feeling like you had 3–4 more reps in you.</p><button class="btn sm ghost" data-a="backOpen">Change</button></div>`;
+ const g=gapDays(),b=S().back,link=sorted().length?`<button class="btn sm ghost" data-a="backOpen" style="margin-top:10px">Been away a while? Ease back in</button>`:'';if(g<21||(b&&b.start>lastTrainDate())||S().backNo===lastTrainDate())return link;
+ return `<div class="card" style="margin-top:14px;border:2px solid var(--yel)"><h3 style="font-size:20px">Welcome back</h3><p class="sm" style="margin:4px 0 10px">It's been ${g>=14?Math.round(g/7)+' weeks':g+' days'} since your last workout. Want to ease back in? Your weights start lighter and build back up over a few weeks.</p><div class="row"><button class="btn b sm" data-a="backOpen">Ease me back in</button><button class="btn ghost sm" data-a="backDismiss">No, carry on as normal</button></div></div>`}
 function suggest(it,skip){
  const p=prevFor(it.ex,skip);if(!p)return null;
  const t=exOf(it.ex).type,ws=workSets(p.it);if(!ws.length)return null;
  const [lo,hi]=String(it.reps||'').split('-').map(Number),top=hi||lo;
  const lastTxt=ws.map(s=>t==='wr'?s.r:setTxt(s,t)).join(', ');
+ const bi=backInfo();if(bi&&!(D.active&&(D.active.editId||D.active.deload))){const pre=backPre(it.ex);if(pre){const ps=workSets(pre.it),pc=Math.round(bi.f*100),lab=`Easing back in, week ${bi.wk}`;
+  if(t==='wr'){const w0=Math.max(...ps.map(s=>s.w||0)),w=roundW(w0*bi.f),r=Math.max(...ps.map(s=>s.r||0))||null;return {w,r,txt:`${lab}: you did ${fw(w0)} ${U()} before your break, so about ${pc}% of that is ${fw(w)} ${U()}${r?' for '+r:''}.`}}
+  if(t==='bw'){const r0=Math.max(...ps.map(s=>s.r||0)),r=Math.max(1,Math.round(r0*bi.f));return {r,txt:`${lab}: about ${r} reps a set (you were doing ${r0} before your break). Stop well short of failure.`}}
+  if(t==='dur'){const s0=Math.max(...ps.map(s=>s.s||0));if(s0){const v=Math.max(5,Math.round(s0*bi.f/5)*5);return {s:v,txt:`${lab}: about ${mmss(v)} (you were doing ${mmss(s0)} before your break).`}}}
+  return {txt:`${lab}: go about ${pc}% of what you did before your break.`}}}
  if(t==='wr'){const w=Math.max(...ws.map(s=>s.w||0));
   if(D.active&&D.active.deload&&!D.active.editId)return {w:roundW(w*.9),txt:`Last time ${fw(w)} ${U()} × ${lastTxt}. Deload: use about ${fw(roundW(w*.9))} ${U()} and stop well short of failure.`};
   if(top&&ws.every(s=>(s.r||0)>=top))return {w:roundW(w+incKg()),txt:`Last time ${fw(w)} ${U()} × ${lastTxt}. You hit the top of the range: try ${fw(roundW(w+incKg()))} ${U()}.`};
@@ -1334,7 +1359,7 @@ function rWorkout(){
   const ss=it.g?`<span class="tag" style="background:var(--yel);color:#111">Superset ${esc(it.g)}</span> `:'';
   return `<div class="ex${it.g?' ss':''}" data-exi="${i}"><div class="exh"><div class="sp"><h3 data-a="exInfo" data-v="${esc(it.ex)}">${esc(e.name)}</h3><div class="xs mut">${ss}${it.from?'Swapped from '+esc(exOf(it.from).name)+' · ':''}${esc(e.muscle)}${it.reps?' · target '+esc(it.reps)+(t==='dur'?'s':t==='cardio'?'':' reps'):''}</div></div>
   <div class="menu"><button class="ib drag" data-drag="${i}" aria-label="Drag to reorder">⠿</button><button class="ib" data-a="mv" data-i="${i}" data-v="-1" aria-label="Move up">↑</button><button class="ib" data-a="mv" data-i="${i}" data-v="1" aria-label="Move down">↓</button><button class="ib" data-a="rmEx" data-i="${i}" aria-label="Remove exercise">✕</button></div></div>
-  ${A.deload&&i===0?`<div class="hint" style="color:var(--redT)">Deload week: fewer sets and about 90% of your usual weight. Let your body catch up.</div>`:''}${sg?`<div class="hint">${esc(sg.txt)}</div>`:''}${formLine(it.ex)}
+  ${A.back&&!A.deload&&i===0?`<div class="hint" style="color:var(--grnT)">Easing back in, week ${A.back.replace('/',' of ')}: lighter weights and fewer sets. Finish each set with 3–4 reps left.</div>`:''}${A.deload&&i===0?`<div class="hint" style="color:var(--redT)">Deload week: fewer sets and about 90% of your usual weight. Let your body catch up.</div>`:''}${sg?`<div class="hint">${esc(sg.txt)}</div>`:''}${formLine(it.ex)}
   <div class="tools"><button class="chip" data-a="restPick" data-i="${i}">Rest ${it.rest?mmss(it.rest):'off'}</button>${t==='wr'?`<button class="chip" data-a="warm" data-i="${i}">Warm-up sets</button><button class="chip" data-a="plates" data-i="${i}">Plates</button>`:''}<button class="chip" data-a="swap" data-i="${i}">Swap</button><button class="chip" data-a="exInfo" data-v="${esc(it.ex)}">How to</button><button class="chip" data-a="ss" data-i="${i}" ${i===A.items.length-1?'disabled':''}>${it.g&&A.items[i+1]&&A.items[i+1].g===it.g?'Unlink superset':'Superset with next'}</button></div>
   <table class="sets"><thead><tr><th>Set</th><th>Previous</th><th>${t==='wr'?U():t==='bw'||t==='dur'?'+'+U():'km'}</th><th>${t==='dur'?'Secs':t==='cardio'?'Min':'Reps'}</th><th>${t==='wr'||t==='bw'?'RPE':t==='dur'?'Timer':''}</th><th></th></tr></thead><tbody>${it.sets.map((s,j)=>setRow(it,i,s,j,prevSets,sg)).join('')}</tbody></table>
   <button class="addset" data-a="addSet" data-i="${i}">+ Add set</button>
@@ -1529,7 +1554,7 @@ function rMore(){
   <label class="f"><span>Weight jump when progressing (kg)</span><input id="st_inc" data-in="setting" data-k="inc" inputmode="decimal" value="${s.inc}"></label>
   <label class="f"><span>Weekly sets per muscle, target</span><div class="row" style="flex-wrap:nowrap"><input id="st_lo" data-in="setting" data-k="lo" inputmode="numeric" value="${s.lo}" aria-label="Lowest"><span>to</span><input id="st_hi" data-in="setting" data-k="hi" inputmode="numeric" value="${s.hi}" aria-label="Highest"></div></label></div>
   ${[['sound','Beep when rest is over'],['vibe','Vibrate when rest is over (Android)'],['awake','Keep the screen on during a workout'],['prefill','Pre-fill every set with your suggested weight and reps, so a normal set is one tap'],['bwVol','Count your body weight in pull-ups, dips and other bodyweight volume (uses your latest weight from Body)']].map(([k,l])=>`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" id="st_${k}" data-in="setting" data-k="${k}" ${s[k]?'checked':''} style="width:22px;height:22px"> ${l}</label>`).join('')}
-  <button class="btn b" data-a="obOpen" style="margin-top:14px">Run first-time setup again</button>
+  <div class="row" style="margin-top:14px"><button class="btn b" data-a="obOpen">Run first-time setup again</button><button class="btn" data-a="backOpen">${backInfo()?'Easing back in: week '+backInfo().wk+' of '+backInfo().weeks:'Ease back in after a break'}</button></div>
   <h2 style="font-size:24px;margin-top:20px">Your data</h2><p class="sm mut">${store==='db'?"Saved privately to your Claude account, so it's the same on your phone and computer. Nobody else can see it, including anyone you share this page with.":"Saved on this device only. Download a backup now and then, because clearing your browser data would erase it."}</p>
   <div class="row"><button class="btn" data-a="exportCSV">Copy as CSV</button><button class="btn" data-a="exportJSON">Copy backup</button><button class="btn" data-a="importJSON">Restore backup</button><button class="btn" data-a="impOpen">Import from another app</button>${window.claude?'':'<button class="btn b" data-a="dlBackup">Download backup file</button>'}<label class="btn" for="impf" style="cursor:pointer">Restore from a file</label><input type="file" id="impf" data-in="impFile" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"><button class="btn danger" data-a="wipeAsk">Delete everything</button></div>
   <h2 style="font-size:24px;margin-top:20px">Use it like an app on your phone</h2><p class="sm mut">${window.claude?"Open this page in the Claude app on your phone, or open its link in your phone's browser while signed in to Claude. Your workouts sync either way.":'On iPhone, tap Share then Add to Home Screen. On Android, open the browser menu and tap Install app or Add to Home screen. It then opens full screen and works offline.'}</p>`;
@@ -1601,6 +1626,11 @@ setInterval(tickClock,250);
 
 /* ================= actions ================= */
 const act={
+ backOpen:()=>backSheet(),
+ backPick:el=>{const N=+el.dataset.v;el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===el));$('#backPlan').innerHTML=backPlan(N);$('#backGo').dataset.v=N},
+ backGo:el=>{D.settings.back={start:today(),weeks:+el.dataset.v};saveMain(0);closeSheet();render(true);toast(`Easing back in over ${el.dataset.v} weeks. Your next workouts start lighter.`)},
+ backOff:()=>{D.settings.back=null;D.settings.backNo=lastTrainDate();saveMain(0);closeSheet();render(true);toast('Back to normal suggestions')},
+ backDismiss:()=>{D.settings.backNo=lastTrainDate();saveMain(0);render(true)},
  nav:(el)=>{closeSheet();go(el.dataset.v)},
  close:closeSheet,
  shBg:(el,e)=>{if(e.target.id==='sh')closeSheet()},
@@ -1809,7 +1839,7 @@ function impDo(){leaveSample();const L=IMP.list.filter(w=>w.on),made={};let nt=0
  L.forEach(w=>w.items.forEach(it=>{if(it.pick!=='new')return;const k=it.raw.toLowerCase().replace(/\s+/g,' ');if(made[k]){it.id=made[k];return}const ex=D.custom.find(c=>c.name.toLowerCase()===it.raw.toLowerCase());if(ex){it.id=made[k]=ex.id;return}
   const c={id:uid0('c_'),name:it.raw.replace(/\s*\((?:\d+\s*weeks?\s*\+?|push|pull|\d+(?:st|nd|rd|th)\s*option)\)\s*/gi,' ').trim()||it.raw,muscle:it.mus||'Other',sec:[],equip:'Other',type:impType(it,'new')};D.custom.push(c);it.id=made[k]=c.id;nx++}));
  L.forEach(w=>{const items=w.items.filter(it=>it.pick!=='skip'&&it.sets.length).map(it=>({...it,id:it.pick==='new'?it.id:it.pick}));if(!items.length)return;let tid=null;
-  if(w.tpl){const reps=it=>{const r=it.sets.map(s=>s.r).filter(x=>x!=null);if(!r.length)return '';const a=Math.min(...r),b=Math.max(...r);return a===b?''+a:a+'-'+b};
+  if(w.tpl){const reps=it=>{let r=it.sets.map(s=>s.r).filter(x=>x!=null);if(!r.length)return '';const mx=Math.max(...r);r=r.filter(x=>x>=mx/2);const a=Math.min(...r),b=Math.max(...r);return a===b?''+a:a+'-'+b};
    const t={id:uid0('t'),name:w.name,imp:true,items:items.map(it=>({ex:it.id,sets:it.sets.length,reps:exOf(it.id).type==='dur'||exOf(it.id).type==='cardio'?'':reps(it),rest:S().rest,g:null}))};
    const old=D.templates.findIndex(x=>x.imp&&x.name===t.name);if(old>=0){t.id=D.templates[old].id;D.templates[old]=t}else D.templates.push(t);tid=t.id;nt++}
   if(w.hist){const key='imp:'+w.date+':'+w.name;if(Object.values(W).some(x=>x.imp===key))return;const st=parse(w.date);st.setHours(18,0,0,0);
