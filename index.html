@@ -384,10 +384,30 @@ bridgehold|Bridge hold|Back|Shoulders|Bodyweight|dur
 dbrdl|Dumbbell Romanian deadlift|Hamstrings|Glutes,Back|Dumbbell|wr
 sscalf|Single-leg calf raise|Calves||Bodyweight|bw
 stretch|Stretching|Mobility||None|dur
+kbaround|Around the world (kettlebell)|Core|Shoulders,Forearms|Kettlebell|wr
+kbwindmill|Kettlebell windmill|Core|Shoulders,Hamstrings|Kettlebell|wr
+deficitpu|Deficit push-up|Chest|Triceps,Shoulders|Bodyweight|bw
+atgsplit|ATG split squat|Quads|Glutes|Bodyweight|bw
+jcurl|Jefferson curl|Hamstrings|Back|Kettlebell|wr
+gorillarow|Kettlebell gorilla row|Back|Biceps,Core|Kettlebell|wr
+deepsquatrot|Deep squat with lumbar rotation|Mobility||Bodyweight|dur
+widepull|Wide-grip pull-up|Back|Biceps|Bodyweight|bw
+cablelat|Cable lateral raise|Shoulders||Cable|wr
+machpress|Machine chest press|Chest|Triceps,Shoulders|Machine|wr
+kneelkbpress|Half-kneeling kettlebell press|Shoulders|Triceps,Core|Kettlebell|wr
+fly1|One-arm cable fly|Chest||Cable|wr
+cablehammer|Cable rope hammer curl|Biceps|Forearms|Cable|wr
+csrow|Chest-supported machine row|Back|Biceps|Machine|wr
+conccurl|Concentration curl|Biceps||Dumbbell|wr
+neutralpull|Neutral-grip pull-up|Back|Biceps|Bodyweight|bw
+kbhighpull|Kettlebell vertical pull (high pull)|Shoulders|Back|Kettlebell|wr
+cablecurl|Cable curl|Biceps|Forearms|Cable|wr
+machohp|Machine shoulder press|Shoulders|Triceps|Machine|wr
+kickback|Cable triceps kickback|Triceps||Cable|wr
 yoga|Yoga|Mobility||None|dur`;
 const EX={};EXL.split('\n').forEach(l=>{const[id,name,muscle,sec,equip,type]=l.split('|');EX[id]={id,name,muscle,sec:sec?sec.split(','):[],equip,type}});
 const MUS=['Chest','Back','Shoulders','Biceps','Triceps','Forearms','Quads','Hamstrings','Glutes','Calves','Core'];
-const CALI_IDS='pullup chinup dip pushup legraise nordic plank sideplank burpee backext deadbug abwheel bridge airsquat pistol shrimp jumpsquat wallsit diamond declinepu archerpu ppp oapu pike epike hspu wallhs hs crow ringdip bardip deadhang scappull ausrow ringrow archerpull typewriter muscleup ringmu t2b hollow archhold lsit vsit dragon tuckfl advtuckfl olfl straddlefl fl skincat tuckbl advtuckbl straddlebl bl plean tuckpl advtuckpl straddlepl planche humanflag bridgehold'.split(' ');
+const CALI_IDS='pullup chinup dip pushup legraise nordic plank sideplank burpee backext deadbug abwheel bridge airsquat pistol shrimp jumpsquat wallsit diamond declinepu archerpu ppp oapu pike epike hspu wallhs hs crow ringdip bardip deadhang scappull ausrow ringrow archerpull typewriter muscleup ringmu t2b hollow archhold lsit vsit dragon tuckfl advtuckfl olfl straddlefl fl skincat tuckbl advtuckbl straddlebl bl plean tuckpl advtuckpl straddlepl planche humanflag bridgehold deficitpu atgsplit widepull neutralpull deepsquatrot'.split(' ');
 CALI_IDS.forEach(id=>{if(EX[id])EX[id].cali=true});
 const GROUPS=['All','Calisthenics',...MUS,'Cardio','Mobility','Custom'];
 const LADDERS=[
@@ -411,7 +431,7 @@ function figFK(p){
  if(p.v==='front'){
   P.n=fup(o,FL.o,P.p);P.hd=fup(o,FL.o+FL.h,P.p);
   const sh=11,hp=7,c=Math.cos(FR(o)),sn=Math.sin(FR(o));
-  P.s=[P.n[0]+sh*c,P.n[1]+sh*sn];P.s2=[P.n[0]-sh*c,P.n[1]-sh*sn];P.p1=[hp*c,hp*sn];P.p2=[-hp*c,-hp*sn];
+  P.s=[P.n[0]+sh*c,P.n[1]+sh*sn];P.s2=[P.n[0]-sh*c,P.n[1]-sh*sn];P.p1=[hp,0];P.p2=[-hp,0];
   const ua=p.u||0,fa=p.f??ua,ta=p.t||0,sa=p.s??ta,ua2=p.u2??ua,fa2=p.f2??(p.u2!=null?p.u2:fa),ta2=p.t2??ta,sa2=p.s2??(p.t2!=null?p.t2:sa);
   P.e=fdn(ua+o,FL.u,P.s);P.w=fdn(fa+o,FL.f,P.e);P.e2=fdn(-ua2+o,FL.u,P.s2);P.w2=fdn(-fa2+o,FL.f,P.e2);
   P.k=fdn(ta+o,FL.t,P.p1);P.a=fdn(sa+o,FL.s,P.k);P.k2=fdn(-ta2+o,FL.t,P.p2);P.a2=fdn(-sa2+o,FL.s,P.k2);
@@ -610,6 +630,25 @@ FIG.ringrow.a={"t":-65,"s":-65,"o":65,"u":204.3,"f":204.25,"an":"w","at":[150,70
 FIG.ringrow.b={"t":-52,"s":-52,"o":52,"u":-90,"f":150.8,"an":"w","at":[150,70],"t2":-52,"s2":-52,"u2":-90,"f2":150.8,"ft2":0,"ft":0,"n":0};
 const EXFIG={bench:'bench',incbench:'incbench',dbbench:'dbbench',incdb:'incdb',fly:'fly',pecdeck:'pecdeck',dip:'dip',pushup:'pushup',ohp:'ohp',dbohp:'dbohp',latraise:'latraise',rdelt:'rdelt',facepull:'facepull',deadlift:'deadlift',pullup:'pullup',chinup:'pullup',latpd:'latpd',row:'row',dbrow:'dbrow',cablerow:'cablerow',tbar:'row',shrug:'shrug',backext:'backext',curl:'curl',bbcurl:'bbcurl',hammer:'curl',preacher:'preacher',pushdown:'pushdown',skull:'skull',ohtri:'ohtri',cgbench:'bench',squat:'squat',fsquat:'fsquat',goblet:'goblet',hack:'hack',legpress:'legpress',lunge:'lunge',bss:'bss',stepup:'stepup',legext:'legext',rdl:'hinge',dbrdl:'dbrdl',legcurl:'legcurl',nordic:'nordic',hipthrust:'hipthrust',bridge:'bridge',abduct:'abduct',calf:'calf',scalf:'scalf',sscalf:'sscalf',plank:'plank',sideplank:'sideplank',crunch:'crunch',legraise:'legraise',abwheel:'abwheel',pallof:'pallof',deadbug:'deadbug',kbswing:'kbswing',farmer:'farmer',wristcurl:'wristcurl',burpee:'burpee',run:'run',treadmill:'run',cycle:'cycle',rowerg:'rowerg',walk:'walk',swim:'swim',stairs:'stairs',elliptical:'walk',jumprope:'jumprope',stretch:'stretch',yoga:'yoga',airsquat:'airsquat',pistol:'pistol',shrimp:'shrimp',jumpsquat:'jumpsquat',wallsit:'wallsit',diamond:'pushup',declinepu:'declinepu',archerpu:'archerpu',ppp:'plean',oapu:'oapu',pike:'pike',epike:'epike',hspu:'hspu',wallhs:'wallhs',hs:'handstand',crow:'crow',ringdip:'ringdip',bardip:'dip',deadhang:'hang',scappull:'scappull',ausrow:'ausrow',ringrow:'ringrow',archerpull:'archerpull',typewriter:'archerpull',muscleup:'muscleup',ringmu:'muscleup',t2b:'t2b',hollow:'hollow',archhold:'archhold',lsit:'lsit',vsit:'vsit',dragon:'dragon',tuckfl:'tuckfl',advtuckfl:'advtuckfl',olfl:'olfl',straddlefl:'fl',fl:'fl',skincat:'skincat',tuckbl:'tuckbl',advtuckbl:'advtuckbl',straddlebl:'bl',bl:'bl',plean:'plean',tuckpl:'tuckpl',advtuckpl:'advtuckpl',straddlepl:'planche',planche:'planche',humanflag:'humanflag',bridgehold:'bridgehold'};
 FIG.wallsit={a:FP({an:'a',at:[150,154],t:90,s:0,o:0,u:5,f:5}),props:[{k:'wall',x:112}]};
+FIG.deficitpu={a:FP({an:'w',at:[150,144],o:70,t:-70,s:-70,u:0,f:0,u2:0,f2:0,t2:-70,s2:-70}),b:FP({an:'w',at:[150,144],o:84,t:-84,s:-84,u:-120,f:8,u2:-120,f2:8,t2:-84,s2:-84}),props:[{k:'pad',x:140,y:146,w:22,h:14}]};
+FIG.atgsplit={a:FP({t:22,s:22,t2:-22,s2:-22,ft2:30,u:10,f:10}),b:FP({t:98,s:-48,o:8,t2:-62,s2:-100,ft2:80,u:30,f:30})};
+FIG.kbwindmill={a:FP({v:'front',u:178,f:178,u2:8,f2:8,t:8,s:8}),b:FP({v:'front',o:-50,u:228,f:228,u2:-50,f2:-50,t:58,s:58,t2:-42,s2:-42,at:[120,154]}),props:[{k:'kb',at:'w'}]};
+FIG.kbaround={a:FP({v:'front',u:28,f:40,u2:-18,f2:-28}),b:FP({v:'front',u:-18,f:-28,u2:28,f2:40}),props:[{k:'kb',at:'w'}]};
+FIG.jcurl={a:FP({at:[120,138],u:0,f:0}),b:FP({at:[120,138],t:4,s:2,o:160,n:40,u:-170,f:-175}),props:[{k:'box',x:100,y:144,w:44},{k:'kb',at:'w'}]};
+FIG.gorillarow={a:FP({t:30,s:-15,o:72,u:0,f:0,u2:0,f2:0}),b:FP({t:30,s:-15,o:72,u:-110,f:-5,u2:0,f2:0}),props:[{k:'kb',at:'w'},{k:'kb',at:'w2'}]};
+FIG.deepsquatrot={a:FP({t:100,s:-42,o:30,u:70,f:70,u2:70,f2:70}),b:FP({t:100,s:-42,o:30,u:175,f:178,u2:30,f2:30})};
+Object.assign(EXFIG,{deficitpu:'deficitpu',atgsplit:'atgsplit',kbwindmill:'kbwindmill',kbaround:'kbaround',jcurl:'jcurl',gorillarow:'gorillarow',deepsquatrot:'deepsquatrot',widepull:'pullup'});
+FIG.cablelat={a:FP({v:'front',u:12,f:12,u2:-14,f2:-14}),b:FP({v:'front',u:85,f:85,u2:-14,f2:-14}),props:[{k:'cable',at:'w',to:[80,150]}]};
+FIG.machpress={a:FP({an:'p',at:[100,112],t:90,s:0,o:-6,u:-60,f:88}),b:FP({an:'p',at:[100,112],t:90,s:0,o:-6,u:88,f:90}),props:[{k:'seat',x:78,y:118,w:44},{k:'line',x1:88,y1:50,x2:92,y2:118,w:7}]};
+FIG.kneelkbpress={a:FP({an:'a',at:[146,154],t:85,s:0,t2:0,s2:-90,ft2:90,u:28,f:170}),b:FP({an:'a',at:[146,154],t:85,s:0,t2:0,s2:-90,ft2:90,u:178,f:178}),props:[{k:'kb',at:'w'}]};
+Object.assign(EXFIG,{cablelat:'cablelat',machpress:'machpress',kneelkbpress:'kneelkbpress'});
+FIG.cablecurl={a:FP({u:5,f:5}),b:FP({u:8,f:160}),props:[{k:'cable',at:'w',to:[150,152]}]};
+FIG.csrow={a:FP({an:'p',at:[96,116],t:90,s:0,o:22,u:90,f:90}),b:FP({an:'p',at:[96,116],t:90,s:0,o:22,u:-55,f:85}),props:[{k:'seat',x:74,y:122,w:44},{k:'pad',x:128,y:74,w:8,h:40},{k:'cable',at:'w',to:[200,92]}]};
+FIG.conccurl={a:FP({an:'p',at:[96,116],t:90,s:-10,o:40,u:12,f:12}),b:FP({an:'p',at:[96,116],t:90,s:-10,o:40,u:12,f:165}),props:[{k:'seat',x:70,y:122,w:44},{k:'db',at:'w'}]};
+FIG.kbhighpull={a:FP({v:'front',u:-14,f:-14,u2:-14,f2:-14}),b:FP({v:'front',u:100,f:-75,u2:100,f2:-75}),props:[{k:'kb',at:'w'}]};
+FIG.machohp={a:FP({an:'p',at:[104,116],t:90,s:0,o:-4,u:30,f:175}),b:FP({an:'p',at:[104,116],t:90,s:0,o:-4,u:176,f:178}),props:[{k:'seat',x:82,y:122,w:44},{k:'line',x1:92,y1:46,x2:96,y2:122,w:7}]};
+FIG.kickback={a:FP({t:12,s:4,o:62,u:-80,f:0}),b:FP({t:12,s:4,o:62,u:-80,f:-80}),props:[{k:'cable',at:'w',to:[200,150]}]};
+Object.assign(EXFIG,{fly1:'fly',cablehammer:'cablecurl',cablecurl:'cablecurl',csrow:'csrow',conccurl:'conccurl',neutralpull:'pullup',kbhighpull:'kbhighpull',machohp:'machohp',kickback:'kickback'});
 
 /* ---------- how-to guides: steps|...~key cue~common mistake ---------- */
 const GUIDE={
@@ -735,6 +774,30 @@ planche:'Support yourself on straight arms with your whole body horizontal and l
 humanflag:'Grip a vertical pole with hands well apart, top arm pulling, bottom arm pushing.|Lift your body sideways.|Hold it horizontal.|Lower with control.~Top arm pulls, bottom arm pushes hard.~Trying without strong side planks and pull-ups.',
 bridgehold:'Lie on your back with feet flat and hands beside your ears, fingers towards your shoulders.|Press up through hands and feet.|Straighten your arms and lift your hips into an arch.|Hold, then lower your head first.~Push your chest towards the wall behind you.~Forcing it on cold shoulders and back.',
 };
+Object.assign(GUIDE,{
+deficitpu:'Put your hands on two raised handles, plates or blocks, a little wider than shoulder width.|Step back into a straight-body push-up position.|Lower your chest below the level of your hands, deeper than a normal push-up.|Push back up to straight arms.~The extra depth stretches the chest; go only as low as your shoulders are comfortable.~Letting the hips sag as you go deeper.',
+atgsplit:'Take a long split stance and drop the back knee towards the floor.|Shift forward so your front knee travels well past your toes, heel staying down.|Sink until your front hamstring rests on your calf.|Push back up through the whole front foot.~Front heel stays flat; the knee going past the toes is the point.~Rushing into full depth before your knees are used to it. Hold a support at first.',
+kbwindmill:'Press a kettlebell overhead with one arm and lock it out.|Turn both feet about 45° away from that arm.|Push your hip out towards the kettlebell side and hinge sideways, sliding your free hand down the inside of your front leg.|Keep your eyes on the kettlebell, then stand back up.~The top arm stays vertical, like a flagpole, the whole time.~Bending the top elbow or letting the bell drift forward. Start light.',
+kbaround:'Stand tall holding a light kettlebell by the handle in one hand at your hip.|Pass it to the other hand in front of you.|Carry it around behind your back and swap hands again.|Keep circling, then change direction.~Brace your stomach so your hips stay still.~Swinging the hips to move the bell.',
+jcurl:'Stand on a box or step holding a light weight with straight arms.|Tuck your chin and roll down slowly, one vertebra at a time.|Let the weight hang below the box as far as is comfortable.|Roll back up slowly, head last.~Very slow and very light: this is a mobility drill, not a lift.~Using a heavy weight or bouncing at the bottom. Skip it if you have back pain.',
+gorillarow:'Place two kettlebells between your feet and hinge over them with a flat back, knees bent.|Grip both handles.|Row one kettlebell to your hip while pressing the other into the floor.|Lower it and row the other side.~Push down hard with the support arm to keep your torso still.~Twisting the torso open as you row.',
+deepsquatrot:'Sink into a deep squat with heels down and hands together in front.|Place one hand on the floor or inside your foot.|Rotate your chest and reach the other arm up to the ceiling.|Hold, breathing slowly, then switch sides.~Follow the top hand with your eyes.~Losing the deep squat as you rotate. Hold a post if your heels lift.',
+widepull:'Hang from a bar with hands well outside shoulder width.|Pull your shoulder blades down and back.|Pull up until your chin clears the bar, elbows going out and down.|Lower slowly to straight arms.~Wide grip works the upper back more; it is harder than a normal pull-up.~Going so wide that you cannot reach full range.',
+cablelat:'Set a cable at its lowest point and stand side-on, holding the handle in the far hand across your body.|Stand tall with a slight bend in your elbow.|Raise your arm out to the side up to shoulder height.|Lower slowly.~The cable keeps tension at the bottom, where dumbbells feel easy.~Leaning away to swing the weight up.',
+machpress:'Set the seat so the handles line up with the middle of your chest.|Sit with your back flat against the pad and grip the handles.|Press forward until your arms are almost straight.|Return slowly until you feel a stretch across the chest.~Keep your shoulder blades back against the pad.~Letting the weight stack crash between reps.',
+kneelkbpress:'Kneel on one knee with the other foot flat in front.|Hold a kettlebell at your shoulder on the side of the down knee.|Squeeze your glutes and press it straight overhead.|Lower slowly back to your shoulder.~Kneeling stops you leaning back to cheat, so it builds strict shoulder strength.~Arching the lower back as you press.',
+});
+Object.assign(GUIDE,{
+fly1:'Stand side-on to a cable set at about chest height, holding the handle in the far hand.|Keep a soft bend in your elbow and your chest up.|Sweep your arm across your body in a wide arc, slightly upwards at 45°.|Return slowly until you feel the chest stretch.~One arm at a time lets you get a deeper stretch and fix side-to-side differences.~Turning your whole body to move the weight.',
+cablehammer:'Attach a rope to a low cable and hold the ends with palms facing each other.|Stand tall, elbows at your sides.|Curl the rope up towards your shoulders, keeping thumbs up.|Lower slowly to straight arms.~Elbows stay still; only the forearms move.~Leaning back to finish the rep.',
+cablecurl:'Attach a straight or EZ bar to a low cable and hold it with palms up.|Stand close with elbows at your sides.|Curl the bar up to your chest.|Lower slowly until your arms are straight.~The cable keeps tension at the bottom, so control the whole range.~Letting the elbows drift forward at the top.',
+csrow:'Set the seat so the chest pad sits on your upper chest and you can just reach the handles.|Grip the handles with arms straight.|Row your elbows back, squeezing your shoulder blades together.|Return slowly to straight arms.~Keep your chest on the pad so your lower back stays out of it.~Lifting off the pad to heave the weight.',
+conccurl:'Sit on a bench with feet wide and lean forward slightly.|Rest the back of your upper arm against the inside of your thigh, dumbbell hanging.|Curl the dumbbell up towards your shoulder.|Lower slowly to a straight arm.~Squeeze hard at the top for a second.~Swinging the body or lifting the elbow off the thigh.',
+neutralpull:'Hang from parallel handles with palms facing each other.|Pull your shoulder blades down and back.|Pull until your chin clears the handles.|Lower slowly to straight arms.~Neutral grip is usually the kindest on the elbows and shoulders.~Kicking the legs to get up.',
+kbhighpull:'Stand holding a kettlebell with both hands in front of your thighs.|Pull it straight up along your body, leading with your elbows.|Stop when your elbows are about shoulder height and the bell is near your chest.|Lower slowly.~Elbows go up and out, higher than your hands.~Pulling so high that it pinches the shoulders; stop at shoulder height.',
+machohp:'Adjust the seat so the handles start at about shoulder height.|Sit with your back against the pad and grip the handles.|Press up until your arms are straight.|Lower slowly back to shoulder level.~Keep your back on the pad; the machine handles the balance.~Arching away from the pad as you press.',
+kickback:'Set a cable low and hold the handle, then hinge forward with a flat back.|Pin your upper arm against your side, parallel to the floor.|Straighten your elbow to move the handle back.|Return slowly until your forearm hangs down.~Only the forearm moves; the upper arm stays fixed.~Swinging the whole arm.',
+});
 
 function guideHTML(ex){
  const g=GUIDE[ex],fig=EXFIG[ex]&&FIG[EXFIG[ex]];if(!g&&!fig)return '';
@@ -1454,7 +1517,7 @@ function rMore(){
   <button class="btn b full" data-a="addBody" style="margin-top:10px">Save measurements</button>
   ${B.length?`<div class="scroll" style="margin-top:16px"><table><thead><tr><th>Date</th>${BM.map(([k,l])=>`<th class="n">${l.split(' ').pop()}</th>`).join('')}<th></th></tr></thead><tbody>${B.slice().reverse().map(x=>`<tr><td style="white-space:nowrap">${esc(fmtD(x.date,{day:'numeric',month:'short',year:'2-digit'}))}</td>${BM.map(([k])=>`<td class="n">${x[k]!=null?(k==='weight'?fw(x[k]):x[k]):''}</td>`).join('')}<td><button class="ib" data-a="delBody" data-v="${esc(x.id)}" aria-label="Delete entry">✕</button></td></tr>`).join('')}</tbody></table></div>`:''}`;
  }else if(sub==='templates'){
-  inner=`${progBox()}<button class="btn b full" data-a="newTpl" style="margin-top:14px">New template</button><div style="margin-top:12px">${D.templates.map(t=>`<div class="tpl"><div><h3>${esc(t.name)}</h3><div class="sm mut">${esc(t.items.map(i=>`${i.sets}× ${exOf(i.ex).name}`).join(', '))}</div></div><div class="row"><button class="btn sm" data-a="editTpl" data-v="${t.id}">Edit</button><button class="btn sm p" data-a="startTpl" data-v="${t.id}">Start</button></div></div>`).join('')}</div>`;
+  inner=`${progBox()}<div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn b" data-a="newTpl" style="flex:1">New template</button><button class="btn" data-a="impOpen" style="flex:1">Import from another app</button></div><div style="margin-top:12px">${D.templates.map(t=>`<div class="tpl"><div><h3>${esc(t.name)}</h3><div class="sm mut">${esc(t.items.map(i=>`${i.sets}× ${exOf(i.ex).name}`).join(', '))}</div></div><div class="row"><button class="btn sm" data-a="editTpl" data-v="${t.id}">Edit</button><button class="btn sm p" data-a="startTpl" data-v="${t.id}">Start</button></div></div>`).join('')}</div>`;
  }else if(sub==='exercises'){
   inner=`<button class="btn b full" data-a="newCustom">Create your own exercise</button><div style="margin-top:12px">${pickerBody('info')}</div>`;
  }else{
@@ -1468,7 +1531,7 @@ function rMore(){
   ${[['sound','Beep when rest is over'],['vibe','Vibrate when rest is over (Android)'],['awake','Keep the screen on during a workout'],['prefill','Pre-fill every set with your suggested weight and reps, so a normal set is one tap'],['bwVol','Count your body weight in pull-ups, dips and other bodyweight volume (uses your latest weight from Body)']].map(([k,l])=>`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" id="st_${k}" data-in="setting" data-k="${k}" ${s[k]?'checked':''} style="width:22px;height:22px"> ${l}</label>`).join('')}
   <button class="btn b" data-a="obOpen" style="margin-top:14px">Run first-time setup again</button>
   <h2 style="font-size:24px;margin-top:20px">Your data</h2><p class="sm mut">${store==='db'?"Saved privately to your Claude account, so it's the same on your phone and computer. Nobody else can see it, including anyone you share this page with.":"Saved on this device only. Download a backup now and then, because clearing your browser data would erase it."}</p>
-  <div class="row"><button class="btn" data-a="exportCSV">Copy as CSV</button><button class="btn" data-a="exportJSON">Copy backup</button><button class="btn" data-a="importJSON">Restore backup</button>${window.claude?'':'<button class="btn b" data-a="dlBackup">Download backup file</button>'}<label class="btn" for="impf" style="cursor:pointer">Restore from a file</label><input type="file" id="impf" data-in="impFile" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"><button class="btn danger" data-a="wipeAsk">Delete everything</button></div>
+  <div class="row"><button class="btn" data-a="exportCSV">Copy as CSV</button><button class="btn" data-a="exportJSON">Copy backup</button><button class="btn" data-a="importJSON">Restore backup</button><button class="btn" data-a="impOpen">Import from another app</button>${window.claude?'':'<button class="btn b" data-a="dlBackup">Download backup file</button>'}<label class="btn" for="impf" style="cursor:pointer">Restore from a file</label><input type="file" id="impf" data-in="impFile" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"><button class="btn danger" data-a="wipeAsk">Delete everything</button></div>
   <h2 style="font-size:24px;margin-top:20px">Use it like an app on your phone</h2><p class="sm mut">${window.claude?"Open this page in the Claude app on your phone, or open its link in your phone's browser while signed in to Claude. Your workouts sync either way.":'On iPhone, tap Share then Add to Home Screen. On Android, open the browser menu and tap Install app or Add to Home screen. It then opens full screen and works offline.'}</p>`;
  }
  return `<section class="sec" style="margin-top:calc(18px + env(safe-area-inset-top))"><h1 style="font-size:40px;margin-bottom:12px">Me</h1><div class="seg" role="tablist">${tabs.map(([k,l])=>`<button data-a="sub" data-v="${k}" aria-pressed="${sub===k}">${l}</button>`).join('')}</div><div style="margin-top:16px">${inner}</div></section>`;
@@ -1678,6 +1741,99 @@ const inp={
  plate:t=>{const v=num(t.value);const pos=t.selectionStart;plateSheet(v!=null?fromU(v):null);const n=$('#pl_t');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}},
  plateBar:t=>{const v=num(t.value);if(v!=null){D.settings.bar=fromU(v);saveMain(800)}}
 };
+/* ---------- import from another app (FitNotes share text or CSV, or plain lines like "Bench press 3x8 60kg") ---------- */
+const IMP_ALIAS={'1armcable45fly':'fly1',onearmcablefly:'fly1',cableropehammercurl:'cablehammer',ropehammercurl:'cablehammer',chestsupportedmachinerow:'csrow',chestsupportedrow:'csrow',dumbbellconcentrationcurl:'conccurl',concentrationcurl:'conccurl',neutralpullup:'neutralpull',neutralgrippullup:'neutralpull',kettlebellverticalpull:'kbhighpull',kettlebellhighpull:'kbhighpull',ezbarcablecurl:'cablecurl',cablecurl:'cablecurl',cablebicepcurl:'cablecurl',machineshrug:'shrug',dumbbellshrug:'shrug',barbellshrug:'shrug',ezbarpreachercurl:'preacher',preachercurl:'preacher',neutralgripseatedcablerow:'cablerow',seatedcablerow:'cablerow',seatedmachinerow:'csrow',machineshoulderpress:'machohp',overheadcabletricepextension:'ohtri',cabletricepkickback:'kickback',tricepkickback:'kickback',cablecrossoverladder:'fly',cablecrossover:'fly',cablefly:'fly',barbellbenchpress:'bench',flatbarbellbenchpress:'bench',benchpress:'bench',aroundtheworldkettlebell:'kbaround',kettlebellaroundtheworld:'kbaround',kettlebellwindmill:'kbwindmill',deficitpushup:'deficitpu',atgsplitsquat:'atgsplit',jeffersoncurl:'jcurl',kettlebellgorillarow:'gorillarow',gorillarow:'gorillarow',deepsquatwithlumbarrotation:'deepsquatrot',widegrippullup:'widepull',invertedbarrow:'ausrow',invertedrow:'ausrow',australianrow:'ausrow',facepull:'facepull',cablefacepull:'facepull',highcablelateralraise:'cablelat',cablelateralraise:'cablelat',triceppressdown:'pushdown',triceppushdown:'pushdown',cableropetriceppushdown:'pushdown',machinechestpress:'machpress',kneelingkettlebellshoulderpress:'kneelkbpress',halfkneelingkettlebellpress:'kneelkbpress',ezbarskullcrusher:'skull',skullcrusher:'skull',lyingtricepextension:'skull',abwheelrollout:'abwheel',abwheel:'abwheel',dip:'dip',parallelbardip:'dip',pikepushup:'pike',pullup:'pullup',chinup:'chinup',pushup:'pushup',barbellsquat:'squat',squat:'squat',backsquat:'squat',deadlift:'deadlift',conventionaldeadlift:'deadlift',barbelldeadlift:'deadlift',overheadpress:'ohp',barbelloverheadpress:'ohp',standingbarbellshoulderpress:'ohp',barbellrow:'row',bentoverrow:'row',latpulldown:'latpd',widegriplatpulldown:'latpd',legpress:'legpress',hammercurl:'hammer',dumbbellhammercurl:'hammer',dumbbellcurl:'curl',bicepcurl:'curl',romaniandeadlift:'rdl',lyinglegcurl:'legcurl',seatedlegcurl:'legcurl',legcurl:'legcurl',legextension:'legext',standingcalfraise:'calf',calfraise:'calf',plank:'plank',hipthrust:'hipthrust',barbellhipthrust:'hipthrust',walkinglunge:'lunge',lunge:'lunge'};
+function impWords(n){let x=String(n||'').toLowerCase().replace(/\([^)]*\)/g,' ').replace(/[°º+]/g,' ');
+ x=x.replace(/\bkb\b/g,'kettlebell').replace(/\bdb\b/g,'dumbbell').replace(/\bbb\b/g,'barbell').replace(/\bez[\s-]*bar\b/g,'ezbar').replace(/\bpush[\s-]*ups?\b/g,'pushup').replace(/\bpull[\s-]*ups?\b/g,'pullup').replace(/\bchin[\s-]*ups?\b/g,'chinup').replace(/\bab[\s-]*wheel\b/g,'abwheel').replace(/\btriceps\b/g,'tricep').replace(/\bbiceps\b/g,'bicep').replace(/\bskull[\s-]*crushers?\b/g,'skullcrusher');
+ return x.replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.length>3&&/s$/.test(w)&&!/ss$/.test(w)?w.slice(0,-1):w)}
+function impAll(){return [...Object.values(EX),...D.custom]}
+function impMatch(name){const ws=impWords(name),key=ws.join(''),all=impAll(),has=id=>all.some(e=>e.id===id);
+ if(IMP_ALIAS[key]&&has(IMP_ALIAS[key]))return {id:IMP_ALIAS[key],sure:true};
+ const ex=all.find(e=>impWords(e.name).join('')===key);if(ex)return {id:ex.id,sure:true};
+ const A=new Set(ws);let best=null,bs=0;all.forEach(e=>{const B=new Set(impWords(e.name));let n=0;A.forEach(w=>{if(B.has(w))n++});const j=n/(A.size+B.size-n||1);if(j>bs){bs=j;best=e}});
+ return bs>=.6?{id:best.id,sure:false}:{id:null,sure:false}}
+const IMP_MON={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+function impDate(t){t=String(t||'').trim();let m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
+ m=t.replace(/(\d+)(st|nd|rd|th)\b/gi,'$1').match(/(\d{1,2})\s+([a-z]{3})[a-z]*\s+(\d{4})/i);if(m&&IMP_MON[m[2].toLowerCase()]!=null)return ymd(new Date(+m[3],IMP_MON[m[2].toLowerCase()],+m[1]));
+ m=t.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})/);if(m){const y=+m[3]<100?2000+ +m[3]:+m[3];return ymd(new Date(y,+m[2]-1,+m[1]))}
+ const d=new Date(t);return isNaN(d)?today():ymd(d)}
+function impSecs(t){const p=String(t).split(':').map(Number);if(p.some(isNaN))return null;return p.reduce((a,b)=>a*60+b,0)}
+function impSet(t){const o={};let m;t=t.replace(/,/g,'.');
+ if(m=t.match(/([\d.]+)\s*(kgs?|lbs?)\b/i))o.w=+m[1]/(/^lb/i.test(m[2])?LB:1);
+ if(m=t.match(/(\d+)\s*reps?\b/i))o.r=+m[1];else if(m=t.match(/[x×]\s*(\d+)\b/i))o.r=+m[1];
+ if(m=t.match(/(\d+(?::\d{1,2}){1,2})/))o.s=impSecs(m[1]);
+ if(m=t.match(/([\d.]+)\s*(km|mi|miles?)\b/i))o.km=+m[1]*(/^mi/i.test(m[2])?1.609:1);
+ else if(m=t.match(/([\d.]+)\s*m\b/i))o.km=+m[1]/1000;
+ if(o.w==null&&o.r==null&&o.s==null&&o.km==null&&(m=t.match(/^\s*(\d+)\s*$/)))o.r=+m[1];
+ return Object.keys(o).length?o:null}
+function impCSVrows(txt){const rows=[];let row=[],f='',q=false;for(let i=0;i<txt.length;i++){const c=txt[i];if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}if(f||row.length){row.push(f);rows.push(row)}return rows.filter(r=>r.some(x=>x.trim()))}
+function impParse(txt){txt=String(txt||'').replace(/\r\n?/g,'\n').replace(/ /g,' ');
+ const first=txt.split('\n').find(l=>l.trim())||'';
+ if(/(^|,)\s*"?date"?\s*,/i.test(first)&&/exercise/i.test(first)){const R=impCSVrows(txt),H=R.shift().map(h=>h.trim().toLowerCase()),ix=k=>H.findIndex(h=>h.startsWith(k));
+  const di=ix('date'),ei=ix('exercise'),wi=ix('weight'),ri=ix('reps'),dsi=ix('distance'),dui=H.findIndex(h=>h==='distance unit'),ti=ix('time'),lbs=wi>=0&&/lb/.test(H[wi]);const by={};
+  R.forEach(r=>{const d=impDate(r[di]),n=(r[ei]||'').trim();if(!n)return;const w=by[d]||(by[d]={name:'',date:d,items:[]});let it=w.items.find(x=>x.raw===n);if(!it)w.items.push(it={raw:n,sets:[]});const s={};
+   if(wi>=0&&r[wi]!==''&&+r[wi])s.w=+r[wi]/(lbs?LB:1);if(ri>=0&&+r[ri])s.r=+r[ri];if(dsi>=0&&+r[dsi]){const u=(r[dui]||'km').toLowerCase();s.km=+r[dsi]*(u.startsWith('mi')?1.609:u==='m'?.001:1)}if(ti>=0&&r[ti]){const v=impSecs(r[ti]);if(v)s.s=v}if(Object.keys(s).length)it.sets.push(s)});
+  return Object.values(by).sort((a,b)=>a.date<b.date?-1:1)}
+ const out=[];let cur=null,ex=null,buf=null,title='';
+ const start=n=>{if(!cur){cur={name:title,date:today(),items:[]};title='';out.push(cur)}ex={raw:n.replace(/\*+/g,'').replace(/\s+/g,' ').trim(),sets:[]};cur.items.push(ex)};
+ let blank=true;
+ txt.split('\n').forEach(raw=>{const l=raw.trim();let m;if(!l){blank=true;return}const wasBlank=blank;blank=false;
+  if(buf!=null){buf+=' '+l;if(/\*\*\s*$/.test(l)){start(buf);buf=null}return}
+  if(m=l.match(/^fitnotes\s+workout\s*[-–—:]\s*(.+)$/i)){cur={name:title,date:impDate(m[1]),items:[]};title='';out.push(cur);ex=null;return}
+  if(/^\*\*/.test(l)){if(/^\*\*.+\*\*\s*$/.test(l))start(l);else buf=l;return}
+  if(m=l.match(/^[-•–]\s*(.+)$/)){if(ex){const s=impSet(m[1]);if(s)ex.sets.push(s)}return}
+  if(m=l.match(/^(?:name|title|template|routine)\s*[:=-]\s*(.+)$/i)){title=m[1].trim();return}
+  if(m=l.match(/^(.*?[a-z].*?)[\s:,-]+(\d+)\s*[x×]\s*(\d+)(?:\s*[-–]\s*\d+)?\s*(?:reps?)?\s*(?:[@,]|at)?\s*(?:([\d.]+)\s*(kgs?|lbs?))?\s*$/i)){start(m[1]);const w=m[4]?+m[4]/(/^lb/i.test(m[5])?LB:1):null;for(let i=0;i<+m[2];i++)ex.sets.push(w!=null?{w,r:+m[3]}:{r:+m[3]});return}
+  if(m=l.match(/^this is (?:my|the|a)\s+(.+?)(?:\s+so far)?[.!]*$/i)){if(cur&&cur.items.length){if(!cur.name)cur.name=m[1].charAt(0).toUpperCase()+m[1].slice(1);ex=null}return}
+  if((!cur||wasBlank)&&!/^\d/.test(l)&&l.length<60){title=l;cur=null;ex=null;return}
+  if(cur){cur.note=(cur.note?cur.note+' ':'')+l}});
+ return out.filter(w=>w.items.some(i=>i.sets.length))}
+let IMP=null;
+function impType(it,id){if(id&&id!=='new'&&id!=='skip')return exOf(id).type;const s=it.sets;return s.some(x=>x.w!=null)?'wr':s.some(x=>x.km!=null)?'cardio':s.some(x=>x.s!=null&&x.r==null)?'dur':'bw'}
+function impMusGuess(n){const w=impWords(n).join(' ');return /curl|bicep/.test(w)&&!/leg|jefferson/.test(w)?'Biceps':/tricep|skull|kickback|pressdown|pushdown|dip/.test(w)?'Triceps':/lateral|shoulder|overhead|ohp|raise|face/.test(w)?'Shoulders':/chest|bench|fly|pushup|crossover/.test(w)?'Chest':/row|pullup|pulldown|chinup|shrug|lat\b/.test(w)?'Back':/squat|leg press|extension|lunge/.test(w)?'Quads':/deadlift|ham|leg curl/.test(w)?'Hamstrings':/glute|thrust|bridge/.test(w)?'Glutes':/calf/.test(w)?'Calves':/ab|core|plank|crunch|windmill/.test(w)?'Core':'Other'}
+function impOpen(){IMP={stage:'paste',txt:IMP&&IMP.txt||''};impShow()}
+function impShow(keep){const sh=$('#sheet'),y=sh?sh.scrollTop:0;let h=shHead('Import workouts');
+ if(IMP.stage==='paste'){h+=`<p class="mut">Bring workouts or routines over from another app. In <b>FitNotes</b>, open a workout, tap Share and choose to share as text, then paste it below. You can paste several workouts at once, and add a line like <span class="num">Name: Push day</span> above each one to name it. A FitNotes spreadsheet export (CSV) works too, and so do plain lines like <span class="num">Bench press 3x8 60kg</span>.</p><textarea id="impT" rows="10" placeholder="FitNotes Workout - Monday 30th November 2026&#10;&#10;** Dips **&#10;- 8 reps&#10;- 8 reps">${esc(IMP.txt)}</textarea><div class="row" style="margin-top:10px"><label class="btn" for="impCsv" style="cursor:pointer">Choose a file</label><input type="file" id="impCsv" data-in="impCsv" accept=".csv,.txt,text/csv,text/plain" style="position:absolute;width:1px;height:1px;opacity:0"><button class="btn b" data-a="impRead" style="flex:1">Read it</button></div>`}
+ else{const L=IMP.list,n=L.filter(w=>w.on).length;
+  h+=`<p class="mut">Check each exercise is matched to the right one here. Anything we don't have yet becomes your own exercise.</p>`+L.map((w,i)=>`<div class="card" style="margin-top:12px;${w.on?'':'opacity:.55'}"><label class="row" style="flex-wrap:nowrap"><input type="checkbox" data-in="impChk" data-i="${i}" data-k="on" ${w.on?'checked':''} style="width:auto"><input value="${esc(w.name)}" data-in="impName" data-i="${i}" aria-label="Name" style="font-weight:800"></label><div class="sm mut" style="margin:6px 0 8px">${esc(fmtD(w.date,{weekday:'short',day:'numeric',month:'short',year:'numeric'}))} · ${w.items.length} exercises</div>`+
+   w.items.map((it,j)=>{const t=impType(it,it.pick),lab=it.pick==='skip'?'Skipped':it.pick==='new'?'New: '+it.raw:exOf(it.pick).name;
+    const sum=it.sets.map(s=>s.w!=null?`${fw(s.w)}×${s.r??'?'}`:s.s!=null?mmss(s.s):s.km!=null?Math.round(s.km*100)/100+'km':s.r).join(', ');
+    return `<div style="border-top:1px solid var(--line);padding:8px 0"><div class="xs mut">${esc(it.raw)} · ${esc(sum)}</div><div class="row" style="flex-wrap:nowrap;gap:6px;margin-top:4px"><b style="flex:1;${it.pick==='skip'?'text-decoration:line-through;color:var(--mut)':''}">${it.pick!=='new'&&it.pick!=='skip'&&!it.sure?'<span class="xs" style="color:var(--yelT)">Check: </span>':''}${esc(lab)}</b><button class="btn sm ghost" data-a="impChange" data-i="${i}" data-j="${j}">Change</button>${it.pick==='skip'?`<button class="btn sm ghost" data-a="impUnskip" data-i="${i}" data-j="${j}">Undo</button>`:`<button class="btn sm ghost" data-a="impSkip" data-i="${i}" data-j="${j}">Skip</button>`}</div>${it.pick==='new'?`<div class="row" style="flex-wrap:nowrap;margin-top:4px"><span class="xs mut">Muscle</span><select data-in="impMus" data-i="${i}" data-j="${j}" style="width:auto">${[...MUS,'Mobility','Cardio','Other'].map(m=>`<option ${m===it.mus?'selected':''}>${m}</option>`).join('')}</select><span class="xs mut">${{wr:'Weight and reps',bw:'Reps',dur:'Time',cardio:'Distance and time'}[t]}</span></div>`:''}</div>`}).join('')+
+   `<label class="row" style="margin-top:8px"><input type="checkbox" data-in="impChk" data-i="${i}" data-k="tpl" ${w.tpl?'checked':''} style="width:auto"><span>Save as a template</span></label><label class="row"><input type="checkbox" data-in="impChk" data-i="${i}" data-k="hist" ${w.hist?'checked':''} style="width:auto"><span>Add to my history on ${esc(fmtD(w.date,{day:'numeric',month:'short'}))}</span></label></div>`).join('')+
+   `<div class="row" style="margin-top:14px"><button class="btn" data-a="impBack">Back</button><button class="btn b" data-a="impGo" style="flex:1" ${n?'':'disabled'}>Import ${n} workout${n===1?'':'s'}</button></div>`}
+ sheet(h,{k:'imp'});if(keep){sh.scrollTop=y;requestAnimationFrame(()=>{sh.scrollTop=y})}}
+function impRead(txt){const L=impParse(txt);if(!L.length){toast("Couldn't find any workouts in that");return}
+ L.forEach(w=>{w.on=true;w.tpl=true;w.hist=true;if(!w.name)w.name='Workout '+fmtD(w.date,{day:'numeric',month:'short'});w.items.forEach(it=>{const m=impMatch(it.raw);it.sure=m.sure;it.pick=m.id||'new';it.mus=impMusGuess(it.raw)})});
+ IMP.stage='review';IMP.list=L;impShow()}
+function impDo(){leaveSample();const L=IMP.list.filter(w=>w.on),made={};let nt=0,nw=0,nx=0;
+ L.forEach(w=>w.items.forEach(it=>{if(it.pick!=='new')return;const k=it.raw.toLowerCase().replace(/\s+/g,' ');if(made[k]){it.id=made[k];return}const ex=D.custom.find(c=>c.name.toLowerCase()===it.raw.toLowerCase());if(ex){it.id=made[k]=ex.id;return}
+  const c={id:uid0('c_'),name:it.raw.replace(/\s*\((?:\d+\s*weeks?\s*\+?|push|pull|\d+(?:st|nd|rd|th)\s*option)\)\s*/gi,' ').trim()||it.raw,muscle:it.mus||'Other',sec:[],equip:'Other',type:impType(it,'new')};D.custom.push(c);it.id=made[k]=c.id;nx++}));
+ L.forEach(w=>{const items=w.items.filter(it=>it.pick!=='skip'&&it.sets.length).map(it=>({...it,id:it.pick==='new'?it.id:it.pick}));if(!items.length)return;let tid=null;
+  if(w.tpl){const reps=it=>{const r=it.sets.map(s=>s.r).filter(x=>x!=null);if(!r.length)return '';const a=Math.min(...r),b=Math.max(...r);return a===b?''+a:a+'-'+b};
+   const t={id:uid0('t'),name:w.name,imp:true,items:items.map(it=>({ex:it.id,sets:it.sets.length,reps:exOf(it.id).type==='dur'||exOf(it.id).type==='cardio'?'':reps(it),rest:S().rest,g:null}))};
+   const old=D.templates.findIndex(x=>x.imp&&x.name===t.name);if(old>=0){t.id=D.templates[old].id;D.templates[old]=t}else D.templates.push(t);tid=t.id;nt++}
+  if(w.hist){const key='imp:'+w.date+':'+w.name;if(Object.values(W).some(x=>x.imp===key))return;const st=parse(w.date);st.setHours(18,0,0,0);
+   const wi=items.map(it=>{const ty=exOf(it.id).type;return {ex:it.id,rest:S().rest,reps:'',g:null,note:'',sets:it.sets.map(s=>{const o={t:'n',done:true};if(ty==='wr'){o.w=s.w??0;o.r=s.r??0}else if(ty==='bw'){o.r=s.r??0;if(s.w)o.w=s.w}else if(ty==='dur'){o.s=s.s??(s.r||30)}else{if(s.s)o.min=Math.round(s.s/60);if(s.km)o.km=Math.round(s.km*100)/100}return o})}});
+   const id=uid0('w'),w2={id,imp:key,name:w.name,tpl:tid,date:w.date,start:st.getTime(),end:st.getTime()+estMin(wi.map(x=>({...x,sets:x.sets.length})))*60000,items:wi,notes:'Imported'+(w.note?': '+w.note:''),feel:null,rpe:null,pain:null,bw:null,deload:false};W[id]=w2;queue('w:'+id,0);nw++}});
+ bump();saveMain(0);IMP=null;closeSheet();render(true);toast(`Imported ${nt} template${nt===1?'':'s'}, ${nw} workout${nw===1?'':'s'}${nx?' and '+nx+' new exercise'+(nx===1?'':'s'):''}`)}
+Object.assign(act,{
+ impOpen,
+ impRead:()=>{IMP.txt=$('#impT').value;impRead(IMP.txt)},
+ impBack:()=>{IMP.stage='paste';impShow()},
+ impGo:impDo,
+ impSkip:el=>{IMP.list[+el.dataset.i].items[+el.dataset.j].pick='skip';impShow(true)},
+ impUnskip:el=>{const it=IMP.list[+el.dataset.i].items[+el.dataset.j],m=impMatch(it.raw);it.pick=m.id||'new';impShow(true)},
+ impChange:el=>{const i=+el.dataset.i,j=+el.dataset.j,it=IMP.list[i].items[j],y=$('#sheet').scrollTop;picker(id=>{it.pick=id;it.sure=true;impShow();const sh=$('#sheet');sh.scrollTop=y;requestAnimationFrame(()=>{sh.scrollTop=y})});
+  const pkb=$('#pkb');if(pkb)pkb.insertAdjacentHTML('beforebegin',`<button class="btn full" data-a="impNew" data-i="${i}" data-j="${j}" style="margin-bottom:10px">Make “${esc(it.raw)}” a new exercise</button><button class="btn ghost full" data-a="impBackRev" style="margin-bottom:10px">Back to the import</button>`)},
+ impNew:el=>{const it=IMP.list[+el.dataset.i].items[+el.dataset.j];it.pick='new';it.sure=true;it.mus=it.mus||impMusGuess(it.raw);impShow()},
+ impBackRev:()=>impShow(),
+});
+Object.assign(inp,{
+ impName:t=>{IMP.list[+t.dataset.i].name=t.value},
+ impChk:t=>{IMP.list[+t.dataset.i][t.dataset.k]=t.checked;if(t.dataset.k==='on')impShow(true)},
+ impMus:t=>{IMP.list[+t.dataset.i].items[+t.dataset.j].mus=t.value},
+ impCsv:t=>{const f=t.files&&t.files[0];if(!f)return;f.text().then(x=>{IMP.txt=x;t.value='';impRead(x)})},
+});
 document.addEventListener('input',e=>{const t=e.target;const f=t.dataset&&inp[t.dataset.in];if(f&&!(t.dataset.in==='plate'&&e.type!=='input'))f(t)});
 document.addEventListener('change',e=>{const t=e.target;if(t.tagName==='SELECT'||t.type==='checkbox'){/* handled by input */}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&SH)closeSheet()});
