@@ -1062,8 +1062,32 @@ function tplCard(t){
 }
 function isDark(){return getComputedStyle(document.body).backgroundColor==='rgb(16, 15, 21)'}
 function applyTheme(){const m=S().theme;if(m==='light'||m==='dark')document.documentElement.dataset.mode=m;else delete document.documentElement.dataset.mode;const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=isDark()?'#100f15':'#f6f4fa'}
+/* ---------- my week: a set routine, sport or rest for each weekday ---------- */
+const WD=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const wdi=k=>(parse(k).getDay()+6)%7;
+const myWeek=()=>Array.isArray(S().week)?S().week:null;
+function weekGuess(){const f=re=>{const t=D.templates.find(t=>re.test(t.name));return t?{k:'tpl',id:t.id}:{k:'rest'}};return [f(/calisthenics push/i),f(/calisthenics pull/i),{k:'sport',ex:'football'},f(/^push.*6\s*\+/i),f(/^pull.*6\s*\+/i),{k:'rest'},{k:'rest'}]}
+function slotFor(k){const w=myWeek();if(!w)return null;const s=w[wdi(k)]||{k:'rest'};if(s.k==='tpl'&&!D.templates.some(t=>t.id===s.id))return {k:'rest'};return s}
+const tplById=id=>D.templates.find(q=>q.id===id);
+const doneTpl=(id,a,b)=>sorted().some(w=>w.tpl===id&&w.date>=a&&w.date<=b);
+const doneSport=(ex,k)=>sorted().some(w=>w.date===k&&w.items.some(i=>i.ex===ex));
+function weekPlan(){const t=today(),mon=monday(t),ti=wdi(t),s=slotFor(t),missed=[];
+ for(let i=0;i<ti;i++){const k=addD(mon,i),x=slotFor(k);if(x.k==='tpl'&&!doneTpl(x.id,mon,t)&&!missed.some(m=>m.t.id===x.id))missed.push({k,t:tplById(x.id)})}
+ let next=null;for(let i=1;i<=7;i++){const k=addD(t,i),x=slotFor(k);if(x.k==='tpl'){next={k,t:tplById(x.id)};break}}
+ const todayDone=s.k==='tpl'?doneTpl(s.id,t,t):s.k==='sport'?doneSport(s.ex,t):false;
+ return {s,ti,missed,next,todayDone,tt:s.k==='tpl'?tplById(s.id):null}}
+const dayName=k=>k===addD(today(),1)?'tomorrow':WD[wdi(k)];
+function weekSheet(){const w=myWeek()||weekGuess(),opt=(i,s)=>`<select data-in="wkSet" data-i="${i}" style="flex:1">${[['rest','Rest']].map(([v,l])=>`<option value="rest" ${s.k==='rest'?'selected':''}>${l}</option>`).join('')}<optgroup label="Your routines">${D.templates.map(t=>`<option value="tpl:${t.id}" ${s.k==='tpl'&&s.id===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</optgroup><optgroup label="Sport">${SPORTS.filter(x=>x!=='othersport').map(x=>`<option value="sport:${x}" ${s.k==='sport'&&s.ex===x?'selected':''}>${esc(exOf(x).name)}</option>`).join('')}</optgroup></select>`;
+ WK=w.map(x=>({...x}));sheet(shHead('My week')+`<p class="mut" style="margin-top:-6px">Pick what you normally do each day. Home then shows today's session, and if you miss one it's offered as a catch-up later in the week.</p><div style="display:grid;gap:8px;margin-top:10px">${WD.map((d,i)=>`<label class="row" style="flex-wrap:nowrap;gap:10px"><b style="width:94px">${d}</b>${opt(i,w[i]||{k:'rest'})}</label>`).join('')}</div>
+ <button class="btn b full" data-a="wkSave" style="margin-top:14px">Save my week</button>${myWeek()?'<button class="btn ghost full" data-a="wkOff" style="margin-top:8px">Stop using a weekly plan</button>':''}`,{k:'week'})}
+let WK=null;
+function weekCards(n){if(D.active||!myWeek())return myWeek()||D.active||D.templates.length<2?'':`<button class="btn sm ghost" data-a="wkOpen" style="margin-top:10px">📅 Set up my week</button>`;
+ const p=n&&n.wk;if(!p)return '';let h='';
+ if(p.s.k==='sport'){const nm=exOf(p.s.ex).name;h+=p.todayDone?`<div class="card wkc" style="margin-top:14px"><b>✓ ${esc(nm)} logged for today.</b></div>`:`<div class="card wkc" style="margin-top:14px;border:2px solid var(--grn)"><div class="xs mut" style="font-weight:800">${WD[p.ti]} · from your week</div><div class="row" style="flex-wrap:nowrap;margin-top:4px"><h3 class="sp" style="font-size:22px">⚽ ${esc(nm)} today</h3><button class="btn b sm" data-a="wkSport" data-v="${p.s.ex}">Log it</button></div></div>`}
+ return h}
 function nextSuggestion(){
  const pi=progInfo();if(pi&&pi.next)return {t:pi.next,pi};
+ if(myWeek()){const p=weekPlan();if(p.tt&&!p.todayDone&&p.tt.items.length)return {t:p.tt,pi:null,wk:{...p,now:true}};if(p.next&&p.next.t)return {t:p.next.t,pi:null,wk:{...p,now:false}};if(p.missed.length)return {t:p.missed[0].t,pi:null,wk:{...p,now:true,catch:true}}}
  const ts=D.templates.filter(t=>t.items.length);if(!ts.length)return null;
  const last=id=>{const w=sorted().filter(x=>x.tpl===id).pop();return w?w.start:0};
  return {t:ts.slice().sort((a,b)=>last(a.id)-last(b.id))[0],pi:null};
@@ -1071,7 +1095,11 @@ function nextSuggestion(){
 function coachMsg(n){
  const h=new Date().getHours(),when=h<12?'this morning':h<18?'this afternoon':'tonight',parts=[];
  if(D.active)parts.push(`You're partway through ${D.active.name}. Jump back in when you're ready.`);
- else if(n){parts.push(`${n.t.name} ${when}.`);
+ else if(n&&n.wk&&!n.wk.now){const p=n.wk,nx=`Next gym session: ${n.t.name} ${dayName(p.next.k)}.`;
+  parts.push(p.s.k==='sport'?(p.todayDone?`Nice, ${exOf(p.s.ex).name.toLowerCase()} is logged. ${nx}`:`${exOf(p.s.ex).name} ${when}, so no gym today. ${nx}`):p.todayDone?`Done for today. ${nx}`:`Rest day. ${nx}`);
+  if(p.missed.length)parts.push(`You missed ${p.missed[0].t.name} on ${WD[wdi(p.missed[0].k)]}; you can catch it up instead.`);
+  const gc=ghCoach();if(gc)parts.push(gc)}
+ else if(n){parts.push(`${n.t.name} ${when}.`);if(n.wk&&n.wk.missed.length&&!n.wk.catch)parts.push(`(You missed ${n.wk.missed[0].t.name} on ${WD[wdi(n.wk.missed[0].k)]}; tap Catch up below if you'd rather do that.)`);
   for(const it of n.t.items){if(exOf(it.ex).type!=='wr')continue;const p=prevFor(it.ex),sg=suggest(it);if(p&&sg&&sg.w!=null){const ws=workSets(p.it),top=ws.reduce((a,x)=>(x.w||0)>(a.w||0)?x:a,ws[0]);parts.push(`Last time ${exOf(it.ex).name.toLowerCase()} was ${fw(top.w)} ${U()} for ${top.r}, so try ${fw(sg.w)} ${U()}.`);break}}
   if(n.pi&&n.pi.deload)parts.push("It's a deload week, so keep it light.");
   const gc=ghCoach();if(gc)parts.push(gc);
@@ -1225,13 +1253,13 @@ function rHome(){
  const greet=h<12?'Good morning':h<18?'Good afternoon':'Good evening',n=nextSuggestion();
  const pv=weekStats(addD(mon,-7)).vol,reps=bwReps(mon),preps=bwReps(addD(mon,-7));
  const days=[0,1,2,3,4,5,6].map(d=>{const k=addD(mon,d),ws=sorted().filter(w=>w.date===k);
-  const pl=!ws.length&&plans().some(p=>p.date===k);
+  const sl=myWeek()&&k>=t?slotFor(k):null,pl=!ws.length&&(plans().some(p=>p.date===k)||(sl&&sl.k!=='rest'&&k>t));
   const kind=pl?'pl':ws.length?(ws.some(w=>w.items.some(it=>exOf(it.ex).cali))?'c':ws.every(w=>w.items.every(it=>exOf(it.ex).type==='cardio'))?'r':'g'):(k<t?'miss':'');
   return `<button class="day ${kind}${k===t?' now':''}" data-a="dayGo" data-v="${k}" aria-label="${esc(fmtD(k))}${ws.length?', '+ws.map(w=>w.name).join(', '):''}"><i></i>${'MTWTFSS'[d]}</button>`}).join('');
  const recent=[];sorted().reverse().some(w=>{(C().byW[w.id]||[]).forEach(p=>recent.push({w,p}));return recent.length>=6});
- const up=!D.active&&n?`<div class="upn${n.pi&&n.pi.deload?' dl':''}" style="margin-top:14px"><div class="xs" style="font-weight:800;opacity:.8">${n.pi?esc(n.pi.P.name||'Your program')+' · '+(n.pi.deload?'deload week':'week '+n.pi.wk+' of '+n.pi.P.weeks):'Up next · the one you did longest ago'}</div><h3>${esc(n.t.name)}</h3><div class="sm" style="font-weight:700">${esc(n.t.items.map(i=>exOf(i.ex).name).join(', '))}</div><div class="row" style="flex-wrap:nowrap;margin-top:12px;gap:8px"><button class="go2" style="margin:0;flex:1" data-a="startTpl" ${n.pi?'data-prog="1"':''} data-v="${n.t.id}">Let's go · about ${estMin(n.t.items)} min</button><button class="go2" style="margin:0;width:auto;padding:0 16px;background:rgba(16,15,21,.15);color:var(--on)" data-a="timeTpl" data-v="${n.t.id}" ${n.pi?'data-prog="1"':''}>Short on time?</button></div></div>`:'';
+ const up=!D.active&&n?`<div class="upn${n.pi&&n.pi.deload?' dl':''}" style="margin-top:14px"><div class="xs" style="font-weight:800;opacity:.8">${n.pi?esc(n.pi.P.name||'Your program')+' · '+(n.pi.deload?'deload week':'week '+n.pi.wk+' of '+n.pi.P.weeks):n.wk?(n.wk.now?(n.wk.catch?'Catch up · missed on '+WD[wdi(n.wk.missed[0].k)]:'Today · '+WD[n.wk.ti]):'Next · '+(dayName(n.wk.next.k).replace(/^t/,'T'))):'Up next · the one you did longest ago'}</div><h3>${esc(n.t.name)}</h3><div class="sm" style="font-weight:700">${esc(n.t.items.map(i=>exOf(i.ex).name).join(', '))}</div><div class="row" style="flex-wrap:nowrap;margin-top:12px;gap:8px"><button class="go2" style="margin:0;flex:1" data-a="startTpl" ${n.pi?'data-prog="1"':''} data-v="${n.t.id}">${n.wk&&!n.wk.now?'Do it today instead':"Let's go"} · about ${estMin(n.t.items)} min</button><button class="go2" style="margin:0;width:auto;padding:0 16px;background:rgba(16,15,21,.15);color:var(--on)" data-a="timeTpl" data-v="${n.t.id}" ${n.pi?'data-prog="1"':''}>Short on time?</button></div>${n.wk&&n.wk.missed.length&&!n.wk.catch?`<button class="go2" style="margin:8px 0 0;background:rgba(16,15,21,.15);color:var(--on);font-size:15px" data-a="startTpl" data-v="${n.wk.missed[0].t.id}">Catch up: ${esc(n.wk.missed[0].t.name)} (missed ${WD[wdi(n.wk.missed[0].k)]})</button>`:''}</div>`:'';
  return `<header class="hd"><div class="logo" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#100f15" stroke-width="2.6" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12"/></svg></div><div class="sp"><div class="sm mut">${esc(fmtD(t,{weekday:'long',day:'numeric',month:'long'}))}</div><h1>${greet}</h1></div><button class="modeb" data-a="themeFlip" aria-label="${isDark()?'Switch to day mode':'Switch to night mode'}">${isDark()?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'}</button></header>
- <div class="bub">${esc(coachMsg(n))}</div>${backCard()}${planCard()}${ghTile()}
+ <div class="bub">${esc(coachMsg(n))}</div>${weekCards(n)}${backCard()}${planCard()}${ghTile()}
  ${D.active?`<button class="resume" data-a="nav" data-v="workout"><div class="sp"><div class="sm">Workout in progress</div><h3>${esc(D.active.name)}</h3></div><b class="num" style="font-size:26px" id="homeclock">${clk()}</b></button>`:''}
  <div class="rings">${ringsSvg(wi.ws.length/g,pv?wi.vol/pv:(wi.vol?1:0),preps?reps/preps:(reps?1:0))}<div class="rs"><div><b style="color:var(--redT)">${wi.ws.length} of ${g}</b><span>workouts this week</span></div><div><b style="color:var(--grnT)">${short(toU(wi.vol))} ${U()}</b><span>lifted${pv?`, ${short(toU(pv))} last week`:' this week'}</span></div><div><b style="color:var(--bluT)">${reps}</b><span>bodyweight reps${preps?`, ${preps} last week`:''}</span></div></div></div>
  <div class="days">${days}</div>
@@ -1748,8 +1776,8 @@ function rMore(){
   <label class="f"><span>Weight jump when progressing (kg)</span><input id="st_inc" data-in="setting" data-k="inc" inputmode="decimal" value="${s.inc}"></label>
   <label class="f"><span>Weekly sets per muscle, target</span><div class="row" style="flex-wrap:nowrap"><input id="st_lo" data-in="setting" data-k="lo" inputmode="numeric" value="${s.lo}" aria-label="Lowest"><span>to</span><input id="st_hi" data-in="setting" data-k="hi" inputmode="numeric" value="${s.hi}" aria-label="Highest"></div></label></div>
   ${[['sound','Beep when rest is over'],['vibe','Vibrate when rest is over (Android)'],['awake','Keep the screen on during a workout'],['prefill','Pre-fill every set with your suggested weight and reps, so a normal set is one tap'],['bwVol','Count your body weight in pull-ups, dips and other bodyweight volume (uses your latest weight from Body)']].map(([k,l])=>`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" id="st_${k}" data-in="setting" data-k="${k}" ${s[k]?'checked':''} style="width:22px;height:22px"> ${l}</label>`).join('')}
-  <div class="row" style="margin-top:14px"><button class="btn b" data-a="obOpen">Run first-time setup again</button><button class="btn" data-a="backOpen">${backInfo()?'Easing back in: week '+backInfo().wk+' of '+backInfo().weeks:'Ease back in after a break'}</button></div>
-  ${ghSettings()}<p class="xs mut" style="margin-top:8px">App version 9 Dec 2026 · 13:30</p>
+  <div class="row" style="margin-top:14px"><button class="btn b" data-a="obOpen">Run first-time setup again</button><button class="btn" data-a="wkOpen">📅 My week</button><button class="btn" data-a="backOpen">${backInfo()?'Easing back in: week '+backInfo().wk+' of '+backInfo().weeks:'Ease back in after a break'}</button></div>
+  ${ghSettings()}<p class="xs mut" style="margin-top:8px">App version 9 Dec 2026 · 13:45</p>
   <h2 style="font-size:24px;margin-top:20px">Your data</h2><p class="sm mut">${store==='db'?"Saved privately to your Claude account, so it's the same on your phone and computer. Nobody else can see it, including anyone you share this page with.":"Saved on this device only. Download a backup now and then, because clearing your browser data would erase it."}</p>
   <div class="row"><button class="btn" data-a="exportCSV">Copy as CSV</button><button class="btn" data-a="exportJSON">Copy backup</button><button class="btn" data-a="importJSON">Restore backup</button><button class="btn" data-a="impOpen">Import from another app</button>${window.claude?'':'<button class="btn b" data-a="dlBackup">Download backup file</button>'}<label class="btn" for="impf" style="cursor:pointer">Restore from a file</label><input type="file" id="impf" data-in="impFile" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"><button class="btn danger" data-a="wipeAsk">Delete everything</button></div>
   <h2 style="font-size:24px;margin-top:20px">Use it like an app on your phone</h2><p class="sm mut">${window.claude?"Open this page in the Claude app on your phone, or open its link in your phone's browser while signed in to Claude. Your workouts sync either way.":'On iPhone, tap Share then Add to Home Screen. On Android, open the browser menu and tap Install app or Add to Home screen. It then opens full screen and works offline.'}</p>`;
@@ -1823,6 +1851,10 @@ setInterval(tickClock,250);
 
 /* ================= actions ================= */
 const act={
+ wkOpen:()=>weekSheet(),
+ wkSave:()=>{D.settings.week=WK;D.settings.goal=Math.max(1,WK.filter(x=>x.k!=='rest').length);saveMain(0);closeSheet();render(true);toast('Week saved')},
+ wkOff:()=>{D.settings.week=null;saveMain(0);closeSheet();render(true)},
+ wkSport:el=>sportSheet({ex:el.dataset.v,date:today()}),
  ghSetupOpen:()=>ghSetup(),
  ghConnect:()=>{const v=($('#ghcid').value||'').trim();if(!/\.apps\.googleusercontent\.com$/.test(v)){toast('That should end in .apps.googleusercontent.com');return}D.settings.gh={...GH(),cid:v,ok:false};GHT=null;saveMain(0);closeSheet();render(true);ghSync()},
  ghSync:()=>ghSync(),
@@ -2089,6 +2121,7 @@ Object.assign(act,{
  impBackRev:()=>impShow(),
 });
 Object.assign(inp,{
+ wkSet:t=>{const i=+t.dataset.i,[k,v]=t.value.split(':');WK[i]=k==='tpl'?{k,id:v}:k==='sport'?{k,ex:v}:{k:'rest'}},
  spName:t=>{SP.name=t.value},
  ghAutoI:t=>{D.settings.gh={...GH(),manual:!t.checked};saveMain(0)},
  ghEx:t=>{D.settings.gh={...GH(),noEx:!t.checked};saveMain(0)},
