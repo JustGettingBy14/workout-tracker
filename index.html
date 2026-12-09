@@ -1083,16 +1083,16 @@ function bwReps(k){let r=0;sorted().filter(w=>w.date>=k&&w.date<addD(k,7)).forEa
 /* ---------- Google Health (Fitbit and Pixel Watch data) ---------- */
 const GH_SC=['activity_and_fitness','sleep','health_metrics_and_measurements'].map(x=>'https://www.googleapis.com/auth/googlehealth.'+x+'.readonly').join(' ');
 const GH_ORIGIN=location.origin;
-let GHT=null,GHBUSY=false;
+let GHT=(()=>{try{const t=JSON.parse(localStorage.getItem('ghtok')||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}})(),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
 const GH=()=>S().gh||{};
 const ghCid=()=>GH().cid||GH_CID;
 const ghOK=()=>!window.claude&&/^https:/.test(location.protocol);
 function ghLoad(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();let s=document.getElementById('gsi');if(!s){s=document.createElement('script');s.id='gsi';s.src='https://accounts.google.com/gsi/client';s.async=true;document.head.appendChild(s)}s.addEventListener('load',()=>res());s.addEventListener('error',()=>rej(new Error("Couldn't reach Google")))})}
 function ghToken(){if(GHT&&GHT.exp>Date.now()+60000)return Promise.resolve(GHT.tok);
- return new Promise((res,rej)=>{const go=()=>{try{const c=google.accounts.oauth2.initTokenClient({client_id:ghCid(),scope:GH_SC,callback:r=>{if(r&&r.access_token){GHT={tok:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};res(r.access_token)}else rej(new Error(r&&r.error_description||r&&r.error||'Sign-in was cancelled'))},error_callback:e=>rej(new Error(e&&e.type==='popup_closed'?'Sign-in window was closed':e&&e.type==='popup_failed_to_open'?'Your browser blocked the Google sign-in window':'Sign-in failed'))});c.requestAccessToken({prompt:GH().ok?'':'consent'})}catch(e){rej(e)}};
+ return new Promise((res,rej)=>{const go=()=>{try{const c=google.accounts.oauth2.initTokenClient({client_id:ghCid(),scope:GH_SC,callback:r=>{if(r&&r.access_token){GHT={tok:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};try{localStorage.setItem('ghtok',JSON.stringify(GHT))}catch(e){}res(r.access_token)}else rej(new Error(r&&r.error_description||r&&r.error||'Sign-in was cancelled'))},error_callback:e=>rej(new Error(e&&e.type==='popup_closed'?'Sign-in window was closed':e&&e.type==='popup_failed_to_open'?'Your browser blocked the Google sign-in window':'Sign-in failed'))});c.requestAccessToken({prompt:GH().ok?'':'consent'})}catch(e){rej(e)}};
   if(window.google&&google.accounts&&google.accounts.oauth2)go();else ghLoad().then(go,rej)})}
-async function ghFetch(url,opt){const tok=await ghToken(),r=await fetch(url,{...(opt||{}),headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'}});if(r.status===401){GHT=null}if(!r.ok){let m='';try{const j=await r.json();m=j.error&&j.error.message||''}catch(e){}throw new Error(r.status+(m?': '+m:''))}return r.json()}
+async function ghFetch(url,opt){const tok=await ghToken(),r=await fetch(url,{...(opt||{}),headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'}});if(r.status===401){GHT=null;try{localStorage.removeItem('ghtok')}catch(e){}}if(!r.ok){let m='';try{const j=await r.json();m=j.error&&j.error.message||''}catch(e){}throw new Error(r.status+(m?': '+m:''))}return r.json()}
 const ghURL=t=>'https://health.googleapis.com/v4/users/me/dataTypes/'+t+'/dataPoints';
 async function ghList(t,filter,max,dateOf,from){const run=async f=>{let out=[],pt='';for(let i=0;i<(max||8);i++){const u=new URL(ghURL(t));if(f)u.searchParams.set('filter',f);if(pt)u.searchParams.set('pageToken',pt);const j=await ghFetch(u.toString());const dp=j.dataPoints||[];out=out.concat(dp);pt=j.nextPageToken;if(!pt)break;if(!f&&dateOf&&from&&dp.length&&dp.every(p=>{const d=dateOf(p);return d&&d<from}))break}return out};
  try{return await run(filter)}catch(e){if(!/^400/.test(e.message))throw new Error(t+': '+e.message)}
@@ -1102,10 +1102,10 @@ const gCiv=c=>c?gDate(c.date||c):null;
 function numIn(o,d){if(o==null||(d||0)>3)return null;if(typeof o==='number')return o;if(typeof o==='string'&&/^-?\d+(\.\d+)?$/.test(o))return +o;if(typeof o==='object')for(const k of Object.keys(o)){if(/time|date|offset/i.test(k))continue;const v=numIn(o[k],(d||0)+1);if(v!=null)return v}return null}
 const durSec=s=>s?parseFloat(String(s))||0:0;
 const GH_MAP={RUNNING:'run',TREADMILL_RUNNING:'treadmill',WALKING:'walk',BIKING:'cycle',CYCLING:'cycle',SPINNING:'cycle',SWIMMING:'swim',SWIMMING_POOL:'swim',SWIMMING_OPEN_WATER:'swim',YOGA:'yoga',HIKING:'hiking',TENNIS:'tennis',SOCCER:'football',FOOTBALL:'football',BASKETBALL:'basketball',BADMINTON:'badminton',SQUASH:'squash',RUGBY:'rugby',CRICKET:'cricket',GOLF:'golf',BOXING:'boxing',MARTIAL_ARTS:'martial',ROCK_CLIMBING:'climbing',CLIMBING:'climbing',ELLIPTICAL:'elliptical',ROWING_MACHINE:'rowerg',ROWING:'rowerg',STAIR_CLIMBING:'stairs',PADEL:'padel'};
-async function ghSync(){if(GHBUSY)return;GHBUSY=true;const g={...GH()},hd={...(g.days||{})},errs=[];let added=0,linked=0,wt=0;
+async function ghSync(quiet){if(GHBUSY)return;GHBUSY=true;const g={...GH()},hd={...(g.days||{})},errs=[];let added=0,linked=0,wt=0;
  const t=today(),from=g.last?addD(g.last.slice(0,10),-3):addD(t,-30),D0=d=>{const[a,b,c]=d.split('-').map(Number);return {date:{year:a,month:b,day:c}}};
- const day=k=>hd[k]||(hd[k]={});toast('Syncing with Google Health…');
- try{await ghToken()}catch(e){GHBUSY=false;toast(e.message);return}
+ const day=k=>hd[k]||(hd[k]={});if(!quiet)toast('Syncing with Google Health…');
+ try{await ghToken()}catch(e){GHBUSY=false;if(!quiet)toast(e.message);return}
  const tasks=[
   async()=>{const j=await ghFetch(ghURL('steps')+':dailyRollUp',{method:'POST',body:JSON.stringify({range:{start:D0(from),end:D0(addD(t,1))},windowSizeDays:1,pageSize:90})});(j.rollupDataPoints||[]).forEach(p=>{const k=gCiv(p.civilStartTime),v=numIn(p.steps);if(k&&v!=null)day(k).steps=Math.round(v)})},
   async()=>{(await ghList('daily-resting-heart-rate',`daily_resting_heart_rate.date >= "${from}"`,8,p=>gDate((p.dailyRestingHeartRate||{}).date),from)).forEach(p=>{const x=p.dailyRestingHeartRate||{},k=gDate(x.date);if(k&&x.beatsPerMinute!=null)day(k).rhr=+x.beatsPerMinute})},
@@ -1124,12 +1124,16 @@ async function ghSync(){if(GHBUSY)return;GHBUSY=true;const g={...GH()},hd={...(g
  for(const f of tasks){try{await f()}catch(e){errs.push(e.message)}}
  const keep=addD(t,-400);Object.keys(hd).forEach(k=>{if(k<keep)delete hd[k]});
  g.days=hd;g.last=new Date().toISOString();if(errs.length<tasks.length)g.ok=true;g.err=errs.length?errs.join('; '):null;D.settings.gh=g;bump();saveMain(0);GHBUSY=false;render(true);
- toast(errs.length===tasks.length?'Google Health sync failed: '+errs[0]:`Synced${added?`, ${added} watch workout${added===1?'':'s'} added`:''}${linked?`, ${linked} matched to your logged sessions`:''}${wt?`, ${wt} weigh-in${wt===1?'':'s'}`:''}${errs.length?' (some data unavailable)':''}`)}
+ if(!quiet||added||errs.length===tasks.length)toast(errs.length===tasks.length?'Google Health sync failed: '+errs[0]:`Synced${added?`, ${added} watch workout${added===1?'':'s'} added`:''}${linked?`, ${linked} matched to your logged sessions`:''}${wt?`, ${wt} weigh-in${wt===1?'':'s'}`:''}${errs.length?' (some data unavailable)':''}`)}
 const hmin=m=>m?Math.floor(m/60)+'h '+pad(Math.round(m%60))+'m':'–';
 function ghToday(){const g=GH(),hd=g.days||{},t=today(),d=hd[t]||{},ks=Object.keys(hd).sort(),last=k=>{for(let i=ks.length-1;i>=0;i--)if(hd[ks[i]][k]!=null)return {k:ks[i],v:hd[ks[i]][k]};return null};
  return {steps:d.steps,rhr:last('rhr'),sleep:hd[t]&&hd[t].sleep!=null?{k:t,v:hd[t].sleep}:null,avgRhr:(()=>{const v=ks.slice(-15,-1).map(k=>hd[k].rhr).filter(x=>x!=null);return v.length>=5?v.reduce((a,b)=>a+b,0)/v.length:null})()}}
 function ghAgo(){const l=GH().last;if(!l)return 'Not synced yet';const m=(Date.now()-Date.parse(l))/6e4;return 'Synced '+(m<2?'just now':m<60?Math.round(m)+' min ago':m<1440?Math.round(m/60)+'h ago':Math.round(m/1440)+' days ago')}
-function ghTile(){if(!GH().cid||!ghOK()||D.active)return '';ghLoad().catch(()=>{});const x=ghToday();
+function ghAuto(){if(!GH().cid||!ghOK()||GH().manual||GHBUSY)return;const l=GH().last,due=!l||Date.now()-Date.parse(l)>20*6e4;if(!due)return;
+ if(GHT&&GHT.exp>Date.now()+60000){ghSync(true);return}
+ if(GHARM)return;GHARM=true;const go=e=>{document.removeEventListener('pointerup',go,true);GHARM=false;if(e.target.closest('[data-a=ghSync],[data-a=ghQuick],[data-a=ghOff]'))return;ghSync(true)};document.addEventListener('pointerup',go,true)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(ghAuto,800)});
+function ghTile(){if(!GH().cid||!ghOK()||D.active)return '';ghLoad().catch(()=>{});setTimeout(ghAuto,800);const x=ghToday();
  return `<div class="card" style="margin-top:14px"><div class="row"><h3 class="sp" style="font-size:18px">Today from your watch</h3><button class="btn sm" data-a="ghSync">Sync</button></div><div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:8px;text-align:center"><div><b class="num" style="font-size:24px">${x.steps!=null?x.steps.toLocaleString('en-GB'):'–'}</b><div class="xs mut">steps</div></div><div><b class="num" style="font-size:24px">${x.sleep?hmin(x.sleep.v):'–'}</b><div class="xs mut">sleep last night</div></div><div><b class="num" style="font-size:24px">${x.rhr?x.rhr.v:'–'}</b><div class="xs mut">resting bpm</div></div></div><div class="xs mut" style="margin-top:6px">${esc(ghAgo())}${GH().err?' · some data couldn\'t be read (details in Settings)':''}</div></div>`}
 function ghCoach(){if(!GH().cid)return '';const x=ghToday(),p=[];if(x.sleep&&x.sleep.v<360)p.push(`You slept ${hmin(x.sleep.v)} last night, so keep today a bit lighter.`);if(x.rhr&&x.avgRhr&&x.rhr.k>=addD(today(),-1)&&x.rhr.v-x.avgRhr>=7)p.push(`Your resting heart rate is ${Math.round(x.rhr.v-x.avgRhr)} bpm above normal, which can mean you're run down. Take it easy.`);return p.join(' ')}
 function ghSetup(){const o=GH_ORIGIN;sheet(shHead('Connect Fitbit / Google Health')+`<p class="mut" style="margin-top:-6px">A one-off setup of about 10 minutes, on a computer if you can. Google only lets personal apps read health data through your own Google Cloud project, which is free.</p>
@@ -1145,7 +1149,7 @@ function ghSetup(){const o=GH_ORIGIN;sheet(shHead('Connect Fitbit / Google Healt
  <button class="btn b full" data-a="ghConnect" style="margin-top:10px">Connect</button>`)}
 function ghSettings(){if(!ghOK())return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">Open the phone version of this app (the GitHub link) to connect your Fitbit or Pixel Watch. Google's sign-in can't run inside Claude.</p>`;
  const g=GH();if(!g.cid)return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">Bring in steps, sleep, resting heart rate, weigh-ins and the workouts your watch records.</p><div class="row"><button class="btn b" data-a="ghQuick">Connect Fitbit / Google Health</button><button class="btn ghost sm" data-a="ghSetupOpen">Use my own Client ID</button></div>`;
- return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">${esc(ghAgo())}${g.err?' · last problem: '+esc(g.err):''}</p><label class="row" style="min-height:44px"><input type="checkbox" data-in="ghEx" ${g.noEx?'':'checked'} style="width:22px;height:22px"> Add workouts my watch records (walks under 30 minutes are skipped)</label><div class="row"><button class="btn b" data-a="ghSync">Sync now</button><button class="btn" data-a="ghSetupOpen">Change Client ID</button><button class="btn danger" data-a="ghOff">Disconnect</button></div>`}
+ return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">${esc(ghAgo())}${g.err?' · last problem: '+esc(g.err):''}</p><label class="row" style="min-height:44px"><input type="checkbox" data-in="ghAutoI" ${g.manual?'':'checked'} style="width:22px;height:22px"> Sync automatically when I open the app</label><label class="row" style="min-height:44px"><input type="checkbox" data-in="ghEx" ${g.noEx?'':'checked'} style="width:22px;height:22px"> Add workouts my watch records (walks under 30 minutes are skipped)</label><div class="row"><button class="btn b" data-a="ghSync">Sync now</button><button class="btn" data-a="ghSetupOpen">Change Client ID</button><button class="btn danger" data-a="ghOff">Disconnect</button></div>`}
 function rHealth(){const g=GH(),hd=g.days||{},ks=Object.keys(hd).sort();
  if(!g.cid)return `<div class="sec"><h2>Health</h2><p class="mut">Connect your Fitbit or Pixel Watch in Me › Settings to see steps, sleep and resting heart rate here.</p>${ghOK()?'<button class="btn b" data-a="ghQuick">Connect Fitbit / Google Health</button>':''}</div>`;
  const last=ks.slice(-30),avg=k=>{const v=last.map(d=>hd[d][k]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
@@ -1706,7 +1710,7 @@ function rMore(){
   <label class="f"><span>Weekly sets per muscle, target</span><div class="row" style="flex-wrap:nowrap"><input id="st_lo" data-in="setting" data-k="lo" inputmode="numeric" value="${s.lo}" aria-label="Lowest"><span>to</span><input id="st_hi" data-in="setting" data-k="hi" inputmode="numeric" value="${s.hi}" aria-label="Highest"></div></label></div>
   ${[['sound','Beep when rest is over'],['vibe','Vibrate when rest is over (Android)'],['awake','Keep the screen on during a workout'],['prefill','Pre-fill every set with your suggested weight and reps, so a normal set is one tap'],['bwVol','Count your body weight in pull-ups, dips and other bodyweight volume (uses your latest weight from Body)']].map(([k,l])=>`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" id="st_${k}" data-in="setting" data-k="${k}" ${s[k]?'checked':''} style="width:22px;height:22px"> ${l}</label>`).join('')}
   <div class="row" style="margin-top:14px"><button class="btn b" data-a="obOpen">Run first-time setup again</button><button class="btn" data-a="backOpen">${backInfo()?'Easing back in: week '+backInfo().wk+' of '+backInfo().weeks:'Ease back in after a break'}</button></div>
-  ${ghSettings()}<p class="xs mut" style="margin-top:8px">App version 8 Dec 2026 · 23:35</p>
+  ${ghSettings()}<p class="xs mut" style="margin-top:8px">App version 9 Dec 2026 · 13:00</p>
   <h2 style="font-size:24px;margin-top:20px">Your data</h2><p class="sm mut">${store==='db'?"Saved privately to your Claude account, so it's the same on your phone and computer. Nobody else can see it, including anyone you share this page with.":"Saved on this device only. Download a backup now and then, because clearing your browser data would erase it."}</p>
   <div class="row"><button class="btn" data-a="exportCSV">Copy as CSV</button><button class="btn" data-a="exportJSON">Copy backup</button><button class="btn" data-a="importJSON">Restore backup</button><button class="btn" data-a="impOpen">Import from another app</button>${window.claude?'':'<button class="btn b" data-a="dlBackup">Download backup file</button>'}<label class="btn" for="impf" style="cursor:pointer">Restore from a file</label><input type="file" id="impf" data-in="impFile" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"><button class="btn danger" data-a="wipeAsk">Delete everything</button></div>
   <h2 style="font-size:24px;margin-top:20px">Use it like an app on your phone</h2><p class="sm mut">${window.claude?"Open this page in the Claude app on your phone, or open its link in your phone's browser while signed in to Claude. Your workouts sync either way.":'On iPhone, tap Share then Add to Home Screen. On Android, open the browser menu and tap Install app or Add to Home screen. It then opens full screen and works offline.'}</p>`;
@@ -1784,7 +1788,7 @@ const act={
  ghConnect:()=>{const v=($('#ghcid').value||'').trim();if(!/\.apps\.googleusercontent\.com$/.test(v)){toast('That should end in .apps.googleusercontent.com');return}D.settings.gh={...GH(),cid:v,ok:false};GHT=null;saveMain(0);closeSheet();render(true);ghSync()},
  ghSync:()=>ghSync(),
  ghQuick:()=>{D.settings.gh={...GH(),cid:GH_CID,ok:false};GHT=null;saveMain(0);render(true);ghSync()},
- ghOff:()=>{try{if(GHT&&window.google)google.accounts.oauth2.revoke(GHT.tok,()=>{})}catch(e){}GHT=null;D.settings.gh=null;saveMain(0);render(true);toast('Disconnected. Workouts already brought in stay in your history.')},
+ ghOff:()=>{try{if(GHT&&window.google)google.accounts.oauth2.revoke(GHT.tok,()=>{})}catch(e){}GHT=null;try{localStorage.removeItem('ghtok')}catch(e){}D.settings.gh=null;saveMain(0);render(true);toast('Disconnected. Workouts already brought in stay in your history.')},
  sportOpen:()=>sportSheet(),
  spEx:el=>{SP.ex=el.dataset.v;spShow()},
  spDate:el=>{SP.date=el.dataset.v;spShow()},
@@ -2044,6 +2048,7 @@ Object.assign(act,{
 });
 Object.assign(inp,{
  spName:t=>{SP.name=t.value},
+ ghAutoI:t=>{D.settings.gh={...GH(),manual:!t.checked};saveMain(0)},
  ghEx:t=>{D.settings.gh={...GH(),noEx:!t.checked};saveMain(0)},
  spNote:t=>{SP.note=t.value},
  spMinI:t=>{SP.min=+t.value||SP.min},
