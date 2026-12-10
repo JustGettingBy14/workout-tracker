@@ -1035,7 +1035,7 @@ function weekInfo(){
  const wk=monday(today()),ws=sorted().filter(w=>w.date>=wk);
  let vol=0,time=0;ws.forEach(w=>{const s=wStats(w);vol+=s.vol;time+=s.dur});
  const prs=ws.reduce((a,w)=>a+(C().byW[w.id]||[]).length,0);
- let streak=0,k=wk;const cnt=k2=>sorted().filter(w=>w.date>=k2&&w.date<addD(k2,7)).length;
+ let streak=0,k=wk;const cnt=k2=>new Set(sorted().filter(w=>w.date>=k2&&w.date<addD(k2,7)).map(w=>w.date)).size;
  if(cnt(k)>=S().goal)streak++;k=addD(k,-7);while(cnt(k)>=S().goal&&streak<520){streak++;k=addD(k,-7)}
  return {ws,vol,time,prs,streak};
 }
@@ -1124,6 +1124,9 @@ function ringsSvg(a,b,c){
  const ring=(r,f,col)=>{const C2=2*Math.PI*r;return `<circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--track)" stroke-width="15"/>`+(f>0?`<circle cx="75" cy="75" r="${r}" fill="none" stroke="${col}" stroke-width="15" stroke-linecap="round" stroke-dasharray="${Math.max(.001,clamp(f,0,1))*C2} ${C2}" transform="rotate(-90 75 75)"/>`:'')};
  return `<svg viewBox="0 0 150 150" role="img" aria-label="Weekly rings">${ring(64,a,'var(--red)')}${ring(45,b,'var(--grn)')}${ring(26,c,'var(--blue)')}</svg>`;
 }
+function wkSum(k){const ws=sorted().filter(w=>w.date>=k&&w.date<addD(k,7));let sets=0,min=0;const days=new Set(ws.map(w=>w.date));
+ ws.forEach(w=>{let m=0;w.items.forEach(it=>{const t=exOf(it.ex).type;it.sets.forEach(x=>{if(!x.done)return;if(t==='cardio')m+=x.min||0;else if(x.t!=='w')sets++})});const d=w.end&&w.start?(w.end-w.start)/6e4:0;min+=Math.max(m,d>0&&d<360?d:0)});return {days:days.size,sets,min:Math.round(min)}}
+const hmTxt=m=>m>=60?Math.floor(m/60)+'h'+(m%60?' '+(m%60)+'m':''):m+'m';
 function bwReps(k){let r=0;sorted().filter(w=>w.date>=k&&w.date<addD(k,7)).forEach(w=>w.items.forEach(it=>{if(exOf(it.ex).type==='bw')it.sets.forEach(x=>{if(x.done&&x.t!=='w')r+=x.r||0})}));return r}
 /* ---------- Google Health (Fitbit and Pixel Watch data) ---------- */
 const GH_SC=['activity_and_fitness','sleep','health_metrics_and_measurements'].map(x=>'https://www.googleapis.com/auth/googlehealth.'+x+'.readonly').join(' '),GD_SC='https://www.googleapis.com/auth/drive.appdata';
@@ -1131,7 +1134,7 @@ const GH_ORIGIN=location.origin;
 const ldTok=k=>{try{const t=JSON.parse(localStorage.getItem(k)||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}};
 let GHT=(t=>t&&!/drive/.test(t.sc||'')?t:null)(ldTok('ghtok')),GDT=ldTok('gdtok'),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
-const BUILD=40;
+const BUILD=41;
 async function updCheck(){if(window.claude||!/^https:/.test(location.protocol)||document.getElementById('updbar'))return;try{const t=await fetch('./index.html?build='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const BUILD=(\d+);/);
  if(m&&+m[1]>BUILD){document.body.insertAdjacentHTML('beforeend',`<button id="updbar" data-a="updGo" style="position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:16px;padding:14px;background:var(--blue);color:var(--on);font:800 16px Nunito,sans-serif;box-shadow:0 8px 24px var(--shadow)">A new version is ready · tap to update</button>`)}}catch(e){}}
 setTimeout(updCheck,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(updCheck,1200)});
@@ -1182,13 +1185,15 @@ async function ghSync(quiet){if(GHBUSY)return;GHBUSY=true;const g={...GH()},hd={
   {type:'exercise',core:true,run:async()=>{if(g.noEx)return;const seen=new Set(g.seen||[]),exFrom=first?addD(t,-30):from;
    (await ghList('exercise',`exercise.interval.civil_start_time >= "${exFrom}"`,8,p=>(((p.exercise||{}).interval||{}).startTime||'').slice(0,10),exFrom)).forEach(p=>{const x=p.exercise||{},iv=x.interval||{},id=p.name||(iv.startTime+x.exerciseType);if(seen.has(id))return;const st=Date.parse(iv.startTime),en=Date.parse(iv.endTime);if(!st||!en)return;
     const ms=x.metricsSummary||{},kcal=ms.caloriesKcal!=null?Math.round(+ms.caloriesKcal):null,hr=ms.averageHeartRateBeatsPerMinute!=null?Math.round(+ms.averageHeartRateBeatsPerMinute):null,azm=ms.activeZoneMinutes!=null?Math.round(numPick(ms.activeZoneMinutes)||0):null,km=ms.distanceMillimeters!=null?Math.round(+ms.distanceMillimeters/1e4)/100:null,min=Math.round((durSec(x.activeDuration)||(en-st)/1000)/60);
-    const mine=Object.values(W).find(w=>!w.gh&&w.start<en&&(w.end||w.start)>st);seen.add(id);
-    if(mine){mine.watch={kcal,hr,azm};saveW(mine.id);linked++;return}
+    const dte=ymd(new Date(st)),gt=String(x.exerciseType||'').toUpperCase(),gx=genericTo(dte,gt,x.displayName)||GH_MAP[gt]||'othersport';
+    const mine=Object.values(W).find(w=>!w.gh&&w.start<en&&(w.end||w.start)>st)||Object.values(W).find(w=>!w.gh&&w.sport&&!w.watch&&w.date===dte&&(w.items[0]&&(w.items[0].ex===gx||gx==='othersport')));seen.add(id);
+    if(mine){mine.watch={kcal,hr,azm};if(mine.sport&&mine.items[0]&&!mine.items[0].sets[0].min)mine.items[0].sets[0].min=min;saveW(mine.id);linked++;return}
     const type=String(x.exerciseType||'OTHER').toUpperCase(),ex=genericTo(ymd(new Date(st)),type,x.displayName)||GH_MAP[type]||'othersport';if(ex==='walk'&&min<30)return;if(min<5)return;
     const name=ex==='othersport'?(x.displayName||'Activity').replace(/^./,c=>c.toUpperCase()):exOf(ex).name,date=ymd(new Date(st)),wid=uid0('w');
     W[wid]={id:wid,gh:id,name,sport:true,tpl:null,date,start:st,end:en,items:[{ex,rest:0,reps:'',g:null,note:'',sets:[{t:'n',min,km:km||null,done:true}]}],notes:'Recorded on your watch',watch:{kcal,hr,azm},feel:null,rpe:null,pain:null,bw:bwKg(),deload:false};saveW(wid);added++;
     const pl=plans().find(q=>q.date===date&&q.ex===ex);if(pl)D.settings.plans=plans().filter(q=>q.id!==pl.id)});
    g.seen=[...seen].slice(-400)}},
+  {type:'dedupe',run:async()=>{const all=Object.values(W);all.filter(w=>w.gh&&w.sport).forEach(g=>{const m=all.find(w=>!w.gh&&w.sport&&w.date===g.date&&w.items[0]&&g.items[0]&&w.items[0].ex===g.items[0].ex&&W[w.id]);if(m){m.watch=m.watch||g.watch;saveW(m.id);delete W[g.id];saveW(g.id);linked++}})}},
   {type:'relabel',run:async()=>{Object.values(W).forEach(w=>{if(!w.gh||!w.items[0]||w.fixed)return;const e0=w.items[0].ex,T=e0==='othersport'&&/^sports?$/i.test(w.name)?'SPORT':e0==='tennis'?'TENNIS':null;if(!T)return;const to=genericTo(w.date,T,w.name);if(to&&to!==e0){w.items[0].ex=to;w.name=exOf(to).name;saveW(w.id);linked++}})}},
   {type:'sessions',run:async()=>{if(g.noRoll)return;const ws=Object.values(W).filter(w=>!w.gh&&!w.watch&&w.start&&w.end&&w.end-w.start>6e5&&w.date>=addD(t,-14)&&w.end<Date.now());
    for(const w of ws.slice(-10)){const sec=Math.round((w.end-w.start)/1000),body=JSON.stringify({range:{startTime:new Date(w.start).toISOString(),endTime:new Date(w.end).toISOString()},windowSize:sec+'s'}),wa={};
@@ -1346,7 +1351,7 @@ function planCard(){if(D.active)return '';const t=today(),ps=plans().sort((a,b)=
 function rHome(){
  const wi=weekInfo(),g=S().goal,h=new Date().getHours(),mon=monday(today()),t=today();
  const greet=h<12?'Good morning':h<18?'Good afternoon':'Good evening',n=nextSuggestion();
- const pv=weekStats(addD(mon,-7)).vol,reps=bwReps(mon),preps=bwReps(addD(mon,-7));
+ const cw=wkSum(mon),lw=wkSum(addD(mon,-7));
  const days=[0,1,2,3,4,5,6].map(d=>{const k=addD(mon,d),ws=sorted().filter(w=>w.date===k);
   const sl=myWeek()&&k>=t?slotFor(k):null,pl=!ws.length&&(plans().some(p=>p.date===k)||(sl&&sl.k!=='rest'&&k>t));
   const kind=pl?'pl':ws.length?(ws.some(w=>w.items.some(it=>exOf(it.ex).cali))?'c':ws.every(w=>w.items.every(it=>exOf(it.ex).type==='cardio'))?'r':'g'):(k<t?'miss':'');
@@ -1356,7 +1361,7 @@ function rHome(){
  return `<header class="hd"><div class="logo" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#100f15" stroke-width="2.6" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12"/></svg></div><div class="sp"><div class="sm mut">${esc(fmtD(t,{weekday:'long',day:'numeric',month:'long'}))}</div><h1>${greet}</h1></div><button class="modeb" data-a="themeFlip" aria-label="${isDark()?'Switch to day mode':'Switch to night mode'}">${isDark()?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'}</button></header>
  <div class="bub">${esc(coachMsg(n))}</div>${weekCards(n)}${backCard()}${planCard()}${ghTile()}
  ${D.active?`<button class="resume" data-a="nav" data-v="workout"><div class="sp"><div class="sm">Workout in progress</div><h3>${esc(D.active.name)}</h3></div><b class="num" style="font-size:26px" id="homeclock">${clk()}</b></button>`:''}
- <div class="rings">${ringsSvg(wi.ws.length/g,pv?wi.vol/pv:(wi.vol?1:0),preps?reps/preps:(reps?1:0))}<div class="rs"><div><b style="color:var(--redT)">${wi.ws.length} of ${g}</b><span>workouts this week</span></div><div><b style="color:var(--grnT)">${short(toU(wi.vol))} ${U()}</b><span>lifted${pv?`, ${short(toU(pv))} last week`:' this week'}</span></div><div><b style="color:var(--bluT)">${reps}</b><span>bodyweight reps${preps?`, ${preps} last week`:''}</span></div></div></div>
+ <div class="rings">${ringsSvg(cw.days/g,lw.sets?cw.sets/lw.sets:(cw.sets?1:0),lw.min?cw.min/lw.min:(cw.min?1:0))}<div class="rs"><div><b style="color:var(--redT)">${cw.days} of ${g}</b><span>days trained this week</span></div><div><b style="color:var(--grnT)">${cw.sets}</b><span>working sets${lw.sets?`, ${lw.sets} last week`:''}</span></div><div><b style="color:var(--bluT)">${hmTxt(cw.min)}</b><span>active, gym and sport${lw.min?` · ${hmTxt(lw.min)} last week`:''}</span></div></div></div>
  <div class="days">${days}</div>
  ${up}
  ${SAMPLE?`<p class="note" style="color:var(--ink)">This is <b>example data</b> so you can see how everything works. It clears as soon as you start your first workout or log a body measurement. <span class="row" style="margin-top:8px;gap:6px"><button class="btn sm b" data-a="obOpen">Build my plan</button><button class="btn sm" data-a="clearSample">Clear examples</button></span></p>`:''}
