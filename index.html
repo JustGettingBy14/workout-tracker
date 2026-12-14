@@ -1134,7 +1134,7 @@ const GH_ORIGIN=location.origin;
 const ldTok=k=>{try{const t=JSON.parse(localStorage.getItem(k)||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}};
 let GHT=(t=>t&&!/drive/.test(t.sc||'')?t:null)(ldTok('ghtok')),GDT=ldTok('gdtok'),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
-const BUILD=48;
+const BUILD=49;
 async function updCheck(){if(window.claude||!/^https:/.test(location.protocol)||document.getElementById('updbar'))return;try{const t=await fetch('./index.html?build='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const BUILD=(\d+);/);
  if(m&&+m[1]>BUILD){document.body.insertAdjacentHTML('beforeend',`<button id="updbar" data-a="updGo" style="position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:16px;padding:14px;background:var(--blue);color:var(--on);font:800 16px Nunito,sans-serif;box-shadow:0 8px 24px var(--shadow)">A new version is ready · tap to update</button>`)}}catch(e){}}
 setTimeout(updCheck,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(updCheck,1200)});
@@ -1308,14 +1308,14 @@ const STARTER_IDS=['t_push','t_pull','t_legs','t_full','t_run','t_cali1','t_cali
 const hiddenT=()=>S().hideT||[];
 const visT=()=>D.templates.filter(t=>!hiddenT().includes(t.id));
 function tidyFind(){const used=new Set(sorted().map(w=>w.tpl)),wk=(myWeek()||[]).map(x=>x.id);
- const starters=D.templates.filter(t=>STARTER_IDS.includes(t.id)&&!used.has(t.id)&&!wk.includes(t.id)&&!hiddenT().includes(t.id));
+ const starters=D.templates.filter(t=>(STARTER_IDS.includes(t.id)&&!used.has(t.id)||(!t.imp&&D.templates.some(x=>x.imp)))&&!wk.includes(t.id)&&!hiddenT().includes(t.id));
  const lib=Object.values(EX),dups=[];D.custom.forEach(c=>{const key=impWords(c.name).join(''),m=impMatch(c.name);let to=null;
   if(m.id&&m.sure&&m.id!==c.id&&!m.id.startsWith('c_'))to=m.id;else{const o=D.custom.find(x=>x.id!==c.id&&impWords(x.name).join('')===key&&D.custom.indexOf(x)<D.custom.indexOf(c));if(o)to=o.id}
   if(to)dups.push({from:c.id,to})});return {starters,dups}}
 function tidySheet(){const {starters,dups}=tidyFind();TD={hide:new Set(starters.map(t=>t.id)),merge:new Set(dups.map(d=>d.from)),dups};
  const cnt=id=>Object.values(W).reduce((a,w)=>a+w.items.filter(i=>i.ex===id).length,0);
  sheet(shHead('Tidy up')+`<p class="mut" style="margin-top:-6px">Nothing is deleted. Your own routines are never touched, and hidden starter routines can be shown again from Me › Templates.</p>
- <h3 style="margin-top:12px">Built-in starter routines you've never used</h3>${starters.length?starters.map(t=>`<label class="row" style="min-height:44px;flex-wrap:nowrap"><input type="checkbox" data-in="tdHide" data-v="${t.id}" checked style="width:22px;height:22px"><span class="sp"><b>${esc(t.name)}</b><span class="xs mut" style="display:block">Hide from your lists</span></span></label>`).join(''):'<p class="sm mut">None to hide.</p>'}
+ <h3 style="margin-top:12px">Routines that aren't yours (built-in or from setup)</h3>${starters.length?starters.map(t=>`<label class="row" style="min-height:44px;flex-wrap:nowrap"><input type="checkbox" data-in="tdHide" data-v="${t.id}" checked style="width:22px;height:22px"><span class="sp"><b>${esc(t.name)}</b><span class="xs mut" style="display:block">Hide from your lists</span></span></label>`).join(''):'<p class="sm mut">None to hide.</p>'}
  <h3 style="margin-top:12px">Duplicate exercises</h3>${dups.length?dups.map(d=>`<label class="row" style="min-height:44px;flex-wrap:nowrap"><input type="checkbox" data-in="tdMerge" data-v="${d.from}" checked style="width:22px;height:22px"><span class="sp"><b>${esc(exOf(d.from).name)}</b> → <b>${esc(exOf(d.to).name)}</b><span class="xs mut" style="display:block">${cnt(d.from)} logged · history and records move across</span></span></label>`).join(''):'<p class="sm mut">No duplicates found.</p>'}
  ${starters.length||dups.length?'<button class="btn b full" data-a="tdGo" style="margin-top:14px">Tidy up</button>':''}`)}
 let TD=null;
@@ -1973,7 +1973,7 @@ function rMore(){
   <button class="btn b full" data-a="addBody" style="margin-top:10px">Save measurements</button>
   ${B.length?`<div class="scroll" style="margin-top:16px"><table><thead><tr><th>Date</th>${BM.map(([k,l])=>`<th class="n">${l.split(' ').pop()}</th>`).join('')}<th></th></tr></thead><tbody>${B.slice().reverse().map(x=>`<tr><td style="white-space:nowrap">${esc(fmtD(x.date,{day:'numeric',month:'short',year:'2-digit'}))}</td>${BM.map(([k])=>`<td class="n">${x[k]!=null?(k==='weight'?fw(x[k]):x[k]):''}</td>`).join('')}<td><button class="ib" data-a="delBody" data-v="${esc(x.id)}" aria-label="Delete entry">✕</button></td></tr>`).join('')}</tbody></table></div>`:''}`;
  }else if(sub==='templates'){
-  inner=`${progBox()}<div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn b" data-a="newTpl" style="flex:1">New template</button><button class="btn" data-a="impOpen" style="flex:1">Import from another app</button></div><div style="margin-top:12px">${hiddenT().length?`<button class="btn ghost sm" data-a="showHidden" style="margin-bottom:8px">${SHOWH?'Hide':'Show'} ${hiddenT().length} hidden starter routine${hiddenT().length===1?'':'s'}</button>`:''}${D.templates.filter(t=>SHOWH||!hiddenT().includes(t.id)).map(t=>`<div class="tpl">${hiddenT().includes(t.id)?`<button class="chip" data-a="unhideT" data-v="${t.id}" style="float:right">Unhide</button>`:''}<div><h3>${esc(t.name)}</h3><div class="sm mut">${esc(t.items.map(i=>`${i.sets}× ${exOf(i.ex).name}`).join(', '))}</div></div><div class="row"><button class="btn sm" data-a="editTpl" data-v="${t.id}">Edit</button><button class="btn sm p" data-a="startTpl" data-v="${t.id}">Start</button></div></div>`).join('')}</div>`;
+  inner=`${progBox()}<div class="row" style="margin-top:14px;flex-wrap:nowrap"><button class="btn b" data-a="newTpl" style="flex:1">New template</button><button class="btn" data-a="impOpen" style="flex:1">Import from another app</button></div><div style="margin-top:12px">${hiddenT().length?`<button class="btn ghost sm" data-a="showHidden" style="margin-bottom:8px">${SHOWH?'Hide':'Show'} ${hiddenT().length} hidden routine${hiddenT().length===1?'':'s'}</button>`:''}${D.templates.filter(t=>SHOWH||!hiddenT().includes(t.id)).map(t=>`<div class="tpl">${hiddenT().includes(t.id)?`<button class="chip" data-a="unhideT" data-v="${t.id}" style="float:right">Unhide</button>`:''}<div><h3>${esc(t.name)}</h3><div class="sm mut">${esc(t.items.map(i=>`${i.sets}× ${exOf(i.ex).name}`).join(', '))}</div></div><div class="row"><button class="btn sm" data-a="editTpl" data-v="${t.id}">Edit</button><button class="btn sm p" data-a="startTpl" data-v="${t.id}">Start</button></div></div>`).join('')}</div>`;
  }else if(sub==='exercises'){
   inner=`<button class="btn b full" data-a="newCustom">Create your own exercise</button><div style="margin-top:12px">${pickerBody('info')}</div>`;
  }else{
@@ -2037,7 +2037,9 @@ function plateSheet(kg){
 
 /* ================= render ================= */
 let pendingRender=false;
-function render(force){hintMigrate();
+function onlyMine(){if(S().hideMig2)return;const mine=D.templates.filter(t=>t.imp);if(!mine.length)return;const wk=(myWeek()||[]).map(x=>x.id),hide=D.templates.filter(t=>!t.imp&&!wk.includes(t.id)).map(t=>t.id);
+ D.settings.hideT=[...new Set([...hiddenT(),...hide])];D.settings.hideMig2=true;saveMain(0);if(hide.length)setTimeout(()=>toast(`Showing only your imported routines. ${hide.length} others are hidden under Me › Templates.`),600)}
+function render(force){hintMigrate();onlyMine();
  const a=document.activeElement;
  if(!force&&a&&a.matches&&a.matches('input:not([type=checkbox]),textarea')&&$('#view').contains(a)&&a.dataset.in!=='pkq'){pendingRender=true;renderNav();return}
  pendingRender=false;applyTheme();renderNav();
