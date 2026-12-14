@@ -856,7 +856,7 @@ function figAnim(ex){
 
 /* ================= state ================= */
 const CALI_T=[['t_cali1','Calisthenics basics',[['pullup',3,'5-10',120],['dip',3,'8-12',90],['pushup',3,'15-25',60],['ausrow',3,'10-15',60],['airsquat',3,'20-30',60],['hollow',3,'30',60]]],['t_cali2','Calisthenics skills',[['wallhs',3,'30',90],['tuckfl',4,'10',120],['lsit',3,'15',90],['pike',3,'8-12',90],['tuckpl',3,'10',120]]]];
-const DEF={unit:'kg',rest:90,goal:4,sound:true,vibe:true,awake:true,bar:20,inc:2.5,lo:10,hi:20,caliT:true,bwVol:true,theme:'auto',prefill:true};
+const DEF={unit:'kg',rest:90,goal:4,sound:true,vibe:true,awake:true,lockTimer:true,bar:20,inc:2.5,lo:10,hi:20,caliT:true,bwVol:true,theme:'auto',prefill:true};
 const starter=()=>[
  ['t_push','Push',[['bench',3,'6-10',150],['ohp',3,'8-12',120],['incdb',3,'8-12',90],['latraise',3,'12-15',60],['pushdown',3,'10-15',60]]],
  ['t_pull','Pull',[['deadlift',3,'5',180],['pullup',3,'6-10',120],['row',3,'8-12',90],['facepull',3,'12-15',60],['curl',3,'10-12',60]]],
@@ -1134,7 +1134,7 @@ const GH_ORIGIN=location.origin;
 const ldTok=k=>{try{const t=JSON.parse(localStorage.getItem(k)||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}};
 let GHT=(t=>t&&!/drive/.test(t.sc||'')?t:null)(ldTok('ghtok')),GDT=ldTok('gdtok'),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
-const BUILD=46;
+const BUILD=47;
 async function updCheck(){if(window.claude||!/^https:/.test(location.protocol)||document.getElementById('updbar'))return;try{const t=await fetch('./index.html?build='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const BUILD=(\d+);/);
  if(m&&+m[1]>BUILD){document.body.insertAdjacentHTML('beforeend',`<button id="updbar" data-a="updGo" style="position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:16px;padding:14px;background:var(--blue);color:var(--on);font:800 16px Nunito,sans-serif;box-shadow:0 8px 24px var(--shadow)">A new version is ready · tap to update</button>`)}}catch(e){}}
 setTimeout(updCheck,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(updCheck,1200)});
@@ -1801,9 +1801,18 @@ async function notifToggle(){if(!notifOK()){toast('Open the phone version of the
  if(S().notif){D.settings.notif=false;saveMain(0);RT0=RT;restNotify();render(true);toast('Rest notifications off');return}
  const p=await Notification.requestPermission();if(p==='granted'){D.settings.notif=true;saveMain(0);render(true);toast("Rest timer will show in your notification bar");if(RT)restNotify()}else toast("Notifications are blocked for this app. Allow them in your phone's settings, then try again")}
 let RT0=null;
+/* keep the rest timer running with the phone locked: a silent looping sound keeps the app awake, and the lock screen shows the countdown */
+let KA=null;
+function silentURL(){const n=8000,b=new ArrayBuffer(44+n),v=new DataView(b),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);for(let i=0;i<n;i++)v.setUint8(44+i,128);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+const kaOK=()=>!window.claude&&S().lockTimer!==false;
+function kaStart(){if(!kaOK())return;try{if(!KA){KA=new Audio(silentURL());KA.loop=true;KA.setAttribute('playsinline','')}KA.play().catch(()=>{});
+ if('mediaSession' in navigator){const ms=navigator.mediaSession;try{ms.setActionHandler('seekforward',()=>act.restAdd({dataset:{v:15}}));ms.setActionHandler('nexttrack',()=>stopRest());ms.setActionHandler('pause',()=>{});ms.setActionHandler('play',()=>{KA&&KA.play().catch(()=>{})})}catch(e){}}kaMeta()}catch(e){}}
+function kaMeta(){if(!KA||!('mediaSession' in navigator)||!RT)return;const left=Math.max(0,Math.ceil((RT.end-Date.now())/1000)),it=D.active&&RT.i!=null?D.active.items[RT.i]:null,end=new Date(RT.end).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ try{navigator.mediaSession.metadata=new MediaMetadata({title:left>0?`Rest · ${mmss(left)} left`:'Rest over: next set',artist:left>0?`Next set at ${end}`:'Time to go',album:it?exOf(it.ex).name:'Workout',artwork:[{src:'icon-192.png',sizes:'192x192',type:'image/png'},{src:'icon-512.png',sizes:'512x512',type:'image/png'}]});navigator.mediaSession.playbackState='playing'}catch(e){}}
+function kaStop(){if(!KA)return;try{KA.pause();if('mediaSession' in navigator){navigator.mediaSession.metadata=null;navigator.mediaSession.playbackState='none'}}catch(e){}}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const r=e.data&&e.data.rest;if(!r)return;if(r==='add15'&&RT){RT.end+=15000;RT.dur+=15;RT.fired=false;RT.pip=null;restPaint();rtSave();restNotify()}else if(r==='skip')stopRest()});
-function startRest(sec,i){RT={start:Date.now(),end:Date.now()+sec*1000,dur:sec,fired:false,pip:null,i:i??null};document.querySelectorAll('.rbox').forEach(x=>x.remove());$('#rest').innerHTML='';restPaint();rtSave();RT.nt=Date.now();restNotify()}
-function stopRest(){const had=!!RT,wasFired=RT&&RT.fired;RT=null;restPaint();if(had&&!wasFired)restNotify();if(had&&D.active&&D.active.rt)rtSave()}
+function startRest(sec,i){RT={start:Date.now(),end:Date.now()+sec*1000,dur:sec,fired:false,pip:null,i:i??null};document.querySelectorAll('.rbox').forEach(x=>x.remove());$('#rest').innerHTML='';restPaint();rtSave();RT.nt=Date.now();kaStart();restNotify()}
+function stopRest(){const had=!!RT,wasFired=RT&&RT.fired;RT=null;kaStop();restPaint();if(had&&!wasFired)restNotify();if(had&&D.active&&D.active.rt)rtSave()}
 function finishSheet(){
  const A=D.active,w=buildW(A);
  if(!w.items.length){toast('Log at least one set before finishing');return}
@@ -1973,7 +1982,7 @@ function rMore(){
   <label class="f"><span>Barbell weight (${U()})</span><input id="st_bar" data-in="setting" data-k="bar" inputmode="decimal" value="${fw(s.bar)}"></label>
   <label class="f"><span>Weight jump when progressing (kg)</span><input id="st_inc" data-in="setting" data-k="inc" inputmode="decimal" value="${s.inc}"></label>
   <label class="f"><span>Weekly sets per muscle, target</span><div class="row" style="flex-wrap:nowrap"><input id="st_lo" data-in="setting" data-k="lo" inputmode="numeric" value="${s.lo}" aria-label="Lowest"><span>to</span><input id="st_hi" data-in="setting" data-k="hi" inputmode="numeric" value="${s.hi}" aria-label="Highest"></div></label></div>
-  ${[['sound','Beep when rest is over'],['vibe','Vibrate when rest is over (Android)'],['awake','Keep the screen on during a workout'],['prefill','Pre-fill every set with your suggested weight and reps, so a normal set is one tap'],['bwVol','Count your body weight in pull-ups, dips and other bodyweight volume (uses your latest weight from Body)']].map(([k,l])=>`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" id="st_${k}" data-in="setting" data-k="${k}" ${s[k]?'checked':''} style="width:22px;height:22px"> ${l}</label>`).join('')}
+  ${[['sound','Beep when rest is over'],['vibe','Vibrate when rest is over (Android)'],['awake','Keep the screen on during a workout'],['lockTimer','Keep the rest timer running with my phone locked (shows on the lock screen)'],['prefill','Pre-fill every set with your suggested weight and reps, so a normal set is one tap'],['bwVol','Count your body weight in pull-ups, dips and other bodyweight volume (uses your latest weight from Body)']].map(([k,l])=>`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" id="st_${k}" data-in="setting" data-k="${k}" ${s[k]?'checked':''} style="width:22px;height:22px"> ${l}</label>`).join('')}
   ${notifOK()?`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" ${notifOn()?'checked':''} data-a="notifToggle" style="width:22px;height:22px"> Show the rest timer in my phone's notification bar</label>`:''}
   <div class="row" style="margin-top:14px"><button class="btn b" data-a="obOpen">Run first-time setup again</button><button class="btn" data-a="wkOpen">📅 My week</button><button class="btn" data-a="cnOpen">💬 About me (coach)</button><button class="btn" data-a="tidyOpen">🧹 Tidy up</button><button class="btn" data-a="backOpen">${backInfo()?'Easing back in: week '+backInfo().wk+' of '+backInfo().weeks:'Ease back in after a break'}</button></div>
   ${ghSettings()}${bkSettings()}${aiSettings()}<p class="xs mut" style="margin-top:8px">App build ${BUILD}</p>
@@ -2042,7 +2051,8 @@ function tickClock(){
  if(RT){const left=(RT.end-Date.now())/1000,sec=Math.ceil(left);restPaint();
   if(left>0&&sec<=3&&RT.pip!==sec){RT.pip=sec;pip()}
   if(left<=0&&!RT.fired){RT.fired=true;beep();restNotify(true);setTimeout(()=>{if(RT&&RT.fired)stopRest()},6000)}
-  else if(left>0&&notifOn()&&Date.now()-(RT.nt||0)>=5000){RT.nt=Date.now();restNotify()}}
+  else if(left>0&&notifOn()&&Date.now()-(RT.nt||0)>=5000){RT.nt=Date.now();restNotify()}
+  if(KA&&!KA.paused)kaMeta()}
  if(HT&&document.getElementById('htime')){const now=Date.now(),el=$('#htime');
   if(now<HT.t0){el.textContent=Math.ceil((HT.t0-now)/1000);$('#hstate').textContent='Get ready'}
   else{const sec=(now-HT.t0)/1000;el.textContent=mmss(sec);$('#hstate').textContent=HT.target&&sec>=HT.target?'Target reached: hold on or stop':'Holding';$('#hfill').style.width=(HT.target?Math.min(100,sec/HT.target*100):0)+'%';if(HT.target&&sec>=HT.target&&!HT.beeped){HT.beeped=true;beep()}}}
