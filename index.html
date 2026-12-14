@@ -1134,7 +1134,7 @@ const GH_ORIGIN=location.origin;
 const ldTok=k=>{try{const t=JSON.parse(localStorage.getItem(k)||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}};
 let GHT=(t=>t&&!/drive/.test(t.sc||'')?t:null)(ldTok('ghtok')),GDT=ldTok('gdtok'),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
-const BUILD=41;
+const BUILD=42;
 async function updCheck(){if(window.claude||!/^https:/.test(location.protocol)||document.getElementById('updbar'))return;try{const t=await fetch('./index.html?build='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const BUILD=(\d+);/);
  if(m&&+m[1]>BUILD){document.body.insertAdjacentHTML('beforeend',`<button id="updbar" data-a="updGo" style="position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:16px;padding:14px;background:var(--blue);color:var(--on);font:800 16px Nunito,sans-serif;box-shadow:0 8px 24px var(--shadow)">A new version is ready · tap to update</button>`)}}catch(e){}}
 setTimeout(updCheck,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(updCheck,1200)});
@@ -1625,8 +1625,17 @@ function backSheet(){const g=gapDays(),rec=g>=84?4:g>=35?3:g>=21?2:3;
  <div id="backPlan" style="margin-top:12px">${backPlan(rec)}</div>
  <button class="btn b full" data-a="backGo" data-v="${rec}" id="backGo" style="margin-top:12px">Start easing back in today</button>
  ${S().back?`<button class="btn ghost full" data-a="backOff" style="margin-top:8px">Stop easing back in</button>`:''}`,{k:'back'})}
+function backAdvance(w){const bi=backInfo();if(!bi||w.deload)return '';const rs=[];let hard=false;
+ w.items.forEach(it=>{const pre=backPre(it.ex),t=exOf(it.ex).type,ws=it.sets.filter(s=>s.done&&s.t!=='w');if(!pre||!ws.length)return;const ps=workSets(pre.it);if(ws.some(s=>s.rpe!=null&&s.rpe>=9.5))hard=true;
+  if(t==='wr'){const w0=Math.max(...ps.map(s=>s.w||0)),r0=Math.max(...ps.map(s=>s.r||0))||1;if(!w0)return;const lw=Math.max(...ws.map(s=>s.w||0)),lr=Math.max(...ws.filter(s=>(s.w||0)===lw).map(s=>s.r||0));rs.push(Math.min(1.1,lw/w0*Math.min(1,(lr+1)/r0+.15)))}
+  else if(t==='bw'){const r0=Math.max(...ps.map(s=>s.r||0));if(r0)rs.push(Math.min(1.1,Math.max(...ws.map(s=>s.r||0))/r0))}
+  else if(t==='dur'){const s0=Math.max(...ps.map(s=>s.s||0));if(s0)rs.push(Math.min(1.1,Math.max(...ws.map(s=>s.s||0))/s0))}});
+ if(rs.length<2||hard)return '';rs.sort((a,b)=>a-b);const r=rs[Math.floor(rs.length/2)],N=bi.weeks,fOf=k=>.6+.3*(k-1)/Math.max(1,N-1);
+ if(r>=.93){D.settings.back=null;D.settings.backNo=lastTrainDate();return "You're back to your pre-break numbers, so easing back in is finished. Normal progression from here."}
+ let wk=bi.wk;while(wk<N&&r>=fOf(wk+1)-.03)wk++;if(wk>bi.wk){D.settings.back={...S().back,start:addD(today(),-(wk-1)*7)};return `Strong session: you were at about ${Math.round(r*100)}% of your pre-break numbers, so I've moved you to week ${wk} of ${N}.`}
+ return ''}
 function backPlan(N){let r='';for(let wk=1;wk<=N;wk++){const f=Math.round((.6+.3*(wk-1)/Math.max(1,N-1))*100),sf=wk===1?'About two thirds of your usual sets':wk===2?'Most of your usual sets':'All your sets';r+=`<div class="row" style="flex-wrap:nowrap;padding:8px 0;border-top:1px solid var(--line)"><b style="width:70px">Week ${wk}</b><span class="sm" style="flex:1">About ${f}% of your old weights and reps. ${sf}. Stop with 3–4 reps left in the tank.</span></div>`}
- return r+`<p class="sm mut" style="margin-top:6px">After week ${N} the app goes back to normal and starts adding weight again. Bodyweight exercises scale the reps, and holds scale the time.</p>`}
+ return r+`<p class="sm mut" style="margin-top:6px">It adapts as you go: hit your reps without it feeling like a max effort and the next session goes up, and a strong session moves you on a week (or finishes easing back in once you're near your old numbers). After week ${N} the app goes back to normal and starts adding weight again. Bodyweight exercises scale the reps, and holds scale the time.</p>`}
 function backCard(){if(D.active)return '';const bi=backInfo();
  if(bi)return `<button class="chip" data-a="backOpen" style="margin-top:10px;border-color:var(--grn)"><span style="color:var(--grnT)">●</span> Easing back in · week ${bi.wk} of ${bi.weeks} · ${Math.round(bi.f*100)}% weights ›</button>`;
  const g=gapDays(),b=S().back,link=sorted().length?`<button class="btn sm ghost" data-a="backOpen" style="margin-top:10px">Been away a while? Ease back in</button>`:'';if(g<21||(b&&b.start>lastTrainDate())||S().backNo===lastTrainDate())return link;
@@ -1637,9 +1646,18 @@ function suggest(it,skip){
  const [lo,hi]=String(it.reps||'').split('-').map(Number),top=hi||lo;
  const lastTxt=ws.map(s=>t==='wr'?s.r:setTxt(s,t)).join(', ');
  const bi=backInfo();if(bi&&!(D.active&&(D.active.editId||D.active.deload))){const pre=backPre(it.ex);if(pre){const ps=workSets(pre.it),pc=Math.round(bi.f*100),lab=`Easing back in, week ${bi.wk}`;
-  if(t==='wr'){const w0=Math.max(...ps.map(s=>s.w||0)),w=roundW(w0*bi.f),r=Math.max(...ps.map(s=>s.r||0))||null;return {w,r,txt:`${lab}: you did ${fw(w0)} ${U()} before your break, so about ${pc}% of that is ${fw(w)} ${U()}${r?' for '+r:''}.`}}
-  if(t==='bw'){const r0=Math.max(...ps.map(s=>s.r||0)),r=Math.max(1,Math.round(r0*bi.f));return {r,txt:`${lab}: about ${r} reps a set (you were doing ${r0} before your break). Stop well short of failure.`}}
-  if(t==='dur'){const s0=Math.max(...ps.map(s=>s.s||0));if(s0){const v=Math.max(5,Math.round(s0*bi.f/5)*5);return {s:v,txt:`${lab}: about ${mmss(v)} (you were doing ${mmss(s0)} before your break).`}}}
+  const since=p.w.date>=bi.start,hard=ws.some(s=>s.rpe!=null&&s.rpe>=9),
+   good=since&&!hard&&ws.every(s=>t==='dur'?(s.s||0)>0:(s.r||0)>=(lo||Math.max(1,Math.round(Math.max(...ps.map(x=>x.r||0))*.7))));
+  if(t==='wr'){const w0=Math.max(...ps.map(s=>s.w||0)),base=roundW(w0*bi.f),r0=Math.max(...ps.map(s=>s.r||0))||null;
+   if(since){const lw=Math.max(...ws.map(s=>s.w||0)),lr=Math.max(...ws.filter(s=>(s.w||0)===lw).map(s=>s.r||0)),nx=Math.min(w0,Math.max(base,good?roundW(lw+incKg()):lw));
+    return {w:nx,r:lr||r0,txt:nx>=w0?`Back to your pre-break ${fw(w0)} ${U()}. Last time ${fw(lw)} ${U()} × ${lr}${hard?' felt hard':''}.`:good&&nx>lw?`Last time ${fw(lw)} ${U()} × ${lr} went well, so ${fw(nx)} ${U()} today (you were on ${fw(w0)} before your break).`:`Last time ${fw(lw)} ${U()} × ${lr}${hard?' felt hard':''}, so stay at ${fw(nx)} ${U()} and own it (pre-break: ${fw(w0)}).`}}
+   return {w:base,r:r0,txt:`${lab}: you did ${fw(w0)} ${U()} before your break, so about ${pc}% of that is ${fw(base)} ${U()}${r0?' for '+r0:''}.`}}
+  if(t==='bw'){const r0=Math.max(...ps.map(s=>s.r||0)),base=Math.max(1,Math.round(r0*bi.f));
+   if(since){const lr=Math.max(...ws.map(s=>s.r||0)),nx=Math.min(r0,Math.max(base,good?lr+1:lr));return {r:nx,txt:nx>=r0?`Back to your pre-break ${r0} reps.`:good&&nx>lr?`Last time ${lr} reps went well, so aim for ${nx} (you were doing ${r0} before your break).`:`Last time ${lr} reps${hard?' felt hard':''}, so stay at ${nx} (pre-break: ${r0}).`}}
+   return {r:base,txt:`${lab}: about ${base} reps a set (you were doing ${r0} before your break). Stop well short of failure.`}}
+  if(t==='dur'){const s0=Math.max(...ps.map(s=>s.s||0));if(s0){const base=Math.max(5,Math.round(s0*bi.f/5)*5);
+   if(since){const ls=Math.max(...ws.map(s=>s.s||0)),nx=Math.min(s0,Math.max(base,good?ls+5:ls));return {s:nx,txt:`Last time ${mmss(ls)}, so ${mmss(nx)} today (pre-break: ${mmss(s0)}).`}}
+   return {s:base,txt:`${lab}: about ${mmss(base)} (you were doing ${mmss(s0)} before your break).`}}}
   return {txt:`${lab}: go about ${pc}% of what you did before your break.`}}}
  if(t==='wr'){const w=Math.max(...ws.map(s=>s.w||0));
   if(D.active&&D.active.deload&&!D.active.editId)return {w:roundW(w*.9),txt:`Last time ${fw(w)} ${U()} × ${lastTxt}. Deload: use about ${fw(roundW(w*.9))} ${U()} and stop well short of failure.`};
@@ -2074,9 +2092,9 @@ const act={
  finish:finishSheet,
  pick:el=>{const g=el.closest('[data-grp]').dataset.grp,v=+el.dataset.v;D.active[g]=D.active[g]===v?null:v;el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===D.active[g]))},
  saveW:()=>{const A=D.active,w=buildW(A);if(!w.items.length)return;const asT=$('#asTpl')&&$('#asTpl').checked;
-  W[w.id]=w;saveW(w.id);if(asT)D.templates.push(tplFromW(w));
+  W[w.id]=w;saveW(w.id);if(asT)D.templates.push(tplFromW(w));const adv=A.editId?'':backAdvance(w);
   const prs=w.items.reduce((a,it)=>a+it.sets.filter(s=>s.pr&&s.pr.length).length,0);
-  D.active=null;stopRest();keepAwake(false);saveMain(0);closeSheet();go(A.editId?'history':'home');toast(A.editId?'Workout updated':`Workout saved${prs?` with ${prs} PR${prs>1?'s':''}`:''}. Nice work.`,prs>0)},
+  D.active=null;stopRest();keepAwake(false);saveMain(0);closeSheet();go(A.editId?'history':'home');toast(A.editId?'Workout updated':adv||`Workout saved${prs?` with ${prs} PR${prs>1?'s':''}`:''}. Nice work.`,prs>0||!!adv)},
  discard:el=>{if(el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent=D.active.editId?'Tap again to stop editing':'Tap again to discard';return}D.active=null;stopRest();keepAwake(false);saveMain(0);go('home')},
  calMv:el=>{const d=new Date(calY,calM+ +el.dataset.v,1);calY=d.getFullYear();calM=d.getMonth();histDay=null;render(true)},
  calDay:el=>{histDay=el.dataset.v&&histDay!==el.dataset.v?el.dataset.v:null;render(true)},
