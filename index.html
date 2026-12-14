@@ -1134,7 +1134,7 @@ const GH_ORIGIN=location.origin;
 const ldTok=k=>{try{const t=JSON.parse(localStorage.getItem(k)||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}};
 let GHT=(t=>t&&!/drive/.test(t.sc||'')?t:null)(ldTok('ghtok')),GDT=ldTok('gdtok'),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
-const BUILD=45;
+const BUILD=46;
 async function updCheck(){if(window.claude||!/^https:/.test(location.protocol)||document.getElementById('updbar'))return;try{const t=await fetch('./index.html?build='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const BUILD=(\d+);/);
  if(m&&+m[1]>BUILD){document.body.insertAdjacentHTML('beforeend',`<button id="updbar" data-a="updGo" style="position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:16px;padding:14px;background:var(--blue);color:var(--on);font:800 16px Nunito,sans-serif;box-shadow:0 8px 24px var(--shadow)">A new version is ready · tap to update</button>`)}}catch(e){}}
 setTimeout(updCheck,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(updCheck,1200)});
@@ -1339,12 +1339,12 @@ function coachContext(){const L=[],t=today(),wk=myWeek();
  return L.join('\n\n')}
 function coachPrompt(){return `You're my strength and conditioning coach. Here's my context from my workout tracker:\n\n${coachContext()}\n\nMy question: ${CQ.q.trim()}\n\nPlease be specific to me and practical in the gym. If anything touches on an injury or medical condition, work around it sensibly and tell me what to check with my doctor or physio rather than diagnosing. If you suggest exercises to add to a routine, finish with a short "Add to routine:" list, one per line, written like "Scapular push-up 2x12" or "Dead hang 3x30s". If you suggest swapping an exercise out, write that line as "Replace <exercise in my routine> with <new exercise> 2x8". I paste these lines straight into my tracker.${CQ.swap?` I'm asking about replacing "${exOf(CQ.swap).name}", so give me 2–3 options and make your top pick the Replace line.`:''}`}
 function coachSheet(tid){if(tid!==undefined)CQ.t=tid;if(CQ.t==null){const n=nextSuggestion();CQ.t=n&&n.t?n.t.id:null}
- sheet(shHead('Ask your coach')+`<p class="mut" style="margin-top:-6px">Your question opens in Claude with a summary of your training, recovery${S().coachNotes?' and the notes about you':''} included, so the answer fits you.</p>
+ sheet(shHead('Ask your coach')+`<p class="mut" style="margin-top:-6px">${aiKey()&&!window.claude?'Answered right here, using':'Your question opens in Claude with'} a summary of your training, recovery${S().coachNotes?' and the notes about you':''} included, so the answer fits you.</p>
  <textarea id="cqq" data-in="cqQ" rows="4" placeholder="e.g. What could I add to my calisthenics push session for mobility?">${esc(CQ.q)}</textarea>
  <div class="hchips" style="margin-top:8px">${COACH_IDEAS.map(([l,q],i)=>`<button class="chip" data-a="cqIdea" data-v="${i}">${esc(l)}</button>`).join('')}</div>
  <label class="f" style="margin-top:10px"><span>About this routine (optional)</span><select data-in="cqT"><option value="">None in particular</option>${visT().map(t=>`<option value="${t.id}" ${CQ.t===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>
  ${S().coachNotes?`<label class="row" style="min-height:40px"><input type="checkbox" data-in="cqN" ${CQ.notes?'checked':''} style="width:22px;height:22px"> Include my notes (conditions, injuries, goals)</label>`:`<button class="lnk sm" data-a="cnOpen" style="margin-top:8px">+ Add notes about you, such as injuries, conditions, goals and kit</button>`}
- <div class="row" style="margin-top:12px;flex-wrap:nowrap"><button class="btn b" data-a="cqGo" style="flex:1">Ask Claude</button><button class="btn" data-a="cqCopy">Copy</button></div>
+ <div class="row" style="margin-top:12px;flex-wrap:nowrap">${aiKey()&&!window.claude?'<button class="btn b" data-a="aiGo" style="flex:1">Ask</button><button class="btn" data-a="cqGo">Open in Claude</button>':'<button class="btn b" data-a="cqGo" style="flex:1">Ask Claude</button><button class="btn" data-a="cqCopy">Copy</button>'}</div>
  <button class="btn ghost full" data-a="caOpen" style="margin-top:10px">Paste the coach's exercises into a routine</button>
  <p class="xs mut" style="margin-top:8px">General coaching, not medical advice. For anything you're being assessed or treated for, your doctor or physio has the final say.</p>`,{k:'coach'})}
 function cnSheet(){sheet(shHead('About you, for the coach')+`<p class="mut" style="margin-top:-6px">Added to your questions so the advice fits. Only goes to Claude when you ask a question with it ticked.</p><textarea id="cnt" rows="7" placeholder="e.g. Being assessed for chronic compartment syndrome in both lower legs – pain comes on after about 20 min of running. Goals: 15 strict pull-ups, handstand. Kit: gym with cables, kettlebells at home.">${esc(S().coachNotes||'')}</textarea><button class="btn b full" data-a="cnSave" style="margin-top:12px">Save</button>`)}
@@ -1368,6 +1368,27 @@ function caGo(){const t=D.templates.find(x=>x.id===CA.t);if(!t)return;leaveSampl
   if(k>=0){ni.g=t.items[k].g;t.items[k]=ni;rp.push(exOf(x.from).name+' → '+exOf(id).name);if(D.active&&D.active.tpl===t.id){const a=D.active.items.find(i=>i.ex===x.from&&!i.sets.some(s=>s.done));if(a){a.from=a.ex;a.ex=id}}return}
   if(t.items.some(i=>i.ex===id))return;add.push(ni)});
  t.items=CA.first?[...add,...t.items]:[...t.items,...add];bump();saveMain(0);closeSheet();render(true);toast(rp.length?`Updated ${t.name}: ${rp.join(', ')}${add.length?` and ${add.length} added`:''}`:`Added ${add.length} to ${t.name}`);CA=null;CQ.swap=null}
+/* ---------- coach in the app (uses your own Anthropic API key, kept on this device only) ---------- */
+const AI_MODELS=[['claude-sonnet-5-5','Sonnet 5.5 · best advice, about 1p a question'],['claude-haiku-5-5','Haiku 5.5 · quicker and cheaper, simpler advice']];
+const aiKey=()=>{try{return localStorage.getItem('aikey')||''}catch(e){return ''}};
+const aiModel=()=>{try{return localStorage.getItem('aimodel')||AI_MODELS[0][0]}catch(e){return AI_MODELS[0][0]}};
+let AIC=null,AIBUSY=false;
+function mdLite(t){const e=esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>');return e.split('\n').map(l=>/^#{1,4}\s/.test(l)?`<h3 style="margin-top:10px;font-size:17px">${l.replace(/^#+\s/,'')}</h3>`:/^\s*[-•*]\s+/.test(l)?`<div style="padding-left:14px;text-indent:-10px">• ${l.replace(/^\s*[-•*]\s+/,'')}</div>`:/^\s*\d+[.)]\s+/.test(l)?`<div style="padding-left:16px;text-indent:-14px">${l.trim()}</div>`:l.trim()?`<p style="margin:6px 0">${l}</p>`:'').join('')}
+async function aiAsk(q){if(AIBUSY)return;const key=aiKey();if(!key){toast('Add your API key in Settings first');return}AIBUSY=true;
+ if(!AIC)AIC={t:CQ.t,swap:CQ.swap,msgs:[]};const first=!AIC.msgs.length;AIC.msgs.push({role:'user',content:first?coachPrompt():q});AIC.shown=(AIC.shown||[]).concat([{u:q}]);aiShow();
+ try{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:aiModel(),max_tokens:1400,messages:AIC.msgs})});
+  const j=await r.json().catch(()=>({}));if(!r.ok){const m=(j.error&&j.error.message)||('error '+r.status);throw new Error(r.status===401?"The API key wasn't accepted. Check it in Settings.":/credit|billing|balance/i.test(m)?'Your API account needs credit adding at console.anthropic.com.':m)}
+  const txt=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('\n').trim();AIC.msgs.push({role:'assistant',content:txt});AIC.shown.push({a:txt,ops:caParseFor(txt,AIC.t)})}
+ catch(e){AIC.msgs.pop();AIC.shown.push({err:e.message})}AIBUSY=false;aiShow(true)}
+function caParseFor(txt,tid){const keep=CA;CA={t:tid||(visT()[0]&&visT()[0].id)};const i=txt.search(/add to routine|replace\s+.+\s+with/i);const L=caParse(i>=0?txt.slice(i):txt);CA=keep;return L}
+function aiShow(bottom){const sh=$('#sheet'),A=AIC,t=A&&A.t&&D.templates.find(x=>x.id===A.t);
+ sheet(shHead('Your coach')+`${t?`<div class="xs mut" style="margin-top:-6px">About: ${esc(t.name)}</div>`:''}<div id="aiLog">${(A?A.shown:[]).map((m,k)=>m.u?`<div class="card" style="margin-top:10px;background:var(--card2)"><b class="sm">You</b><div>${esc(m.u)}</div></div>`:m.err?`<div class="card" style="margin-top:10px;border:2px solid var(--red)"><b>Couldn't get an answer</b><div class="sm">${esc(m.err)}</div></div>`:`<div class="card" style="margin-top:10px"><b class="sm">Coach</b>${mdLite(m.a)}${m.ops&&m.ops.length?`<div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px">${m.done?`<b style="color:var(--grnT)">✓ Applied to ${esc(t?t.name:'your routine')}</b>`:`<div class="sm" style="font-weight:800;margin-bottom:6px">Suggested changes${t?' to '+esc(t.name):''}</div>${m.ops.map(x=>`<div class="sm">${x.fromName?`${esc(x.from?exOf(x.from).name:x.fromName)} → `:'+ '}<b>${esc(x.id?exOf(x.id).name:x.name)}</b> ${x.sets} × ${esc(x.reps)}${x.dur?' s':''}</div>`).join('')}${t?`<button class="btn b full" data-a="aiApply" data-v="${k}" style="margin-top:8px">Apply to ${esc(t.name)}</button>`:`<p class="xs mut">Pick a routine in the question box to apply these.</p>`}`}</div>`:''}</div>`).join('')}${AIBUSY?'<div class="card" style="margin-top:10px"><span class="mut">Coach is thinking…</span></div>':''}</div>
+ <textarea id="aiq" rows="2" placeholder="Ask a follow-up…" style="margin-top:12px"></textarea><div class="row" style="margin-top:8px;flex-wrap:nowrap"><button class="btn b" data-a="aiFollow" style="flex:1" ${AIBUSY?'disabled':''}>Send</button><button class="btn" data-a="aiNew">New question</button></div>
+ <p class="xs mut" style="margin-top:8px">General coaching, not medical advice. For anything you're being assessed or treated for, your doctor or physio has the final say.</p>`,{k:'ai'});if(bottom)requestAnimationFrame(()=>{sh.scrollTop=sh.scrollHeight})}
+function aiSettings(){if(window.claude)return '';const k=aiKey();return `<h2 style="font-size:24px;margin-top:20px">Coach in the app</h2><p class="sm mut">${k?`Connected (key ending …${esc(k.slice(-4))}). Answers appear right in the app, with one-tap Apply.`:'Paste an Anthropic API key to get answers inside the app instead of opening Claude. The key stays on this phone only; it isn\'t backed up or sent anywhere except Anthropic.'}</p>
+ ${k?'':`<ol class="sm" style="padding-left:20px;margin:6px 0"><li>On console.anthropic.com, sign in and add a few dollars of credit under Billing.</li><li>Under API keys, create a key called "Workout tracker" and copy it.</li><li>Paste it here and tap Save.</li></ol><input id="aikey" type="password" autocomplete="off" placeholder="sk-ant-…" style="margin-top:6px">`}
+ <label class="f" style="margin-top:8px"><span>Model</span><select data-in="aiModel">${AI_MODELS.map(([v,l])=>`<option value="${v}" ${aiModel()===v?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+ <div class="row" style="margin-top:8px">${k?'<button class="btn danger" data-a="aiKeyOff">Remove key</button>':'<button class="btn b" data-a="aiKeySave">Save key</button>'}</div>`}
 /* ---------- sports and other activities ---------- */
 const SPORTS=['football','basketball','tennis','padel','badminton','squash','rugby','cricket','golf','boxing','martial','climbing','hiking','run','cycle','swim','walk','yoga','othersport'];
 let SP=null;
@@ -1955,7 +1976,7 @@ function rMore(){
   ${[['sound','Beep when rest is over'],['vibe','Vibrate when rest is over (Android)'],['awake','Keep the screen on during a workout'],['prefill','Pre-fill every set with your suggested weight and reps, so a normal set is one tap'],['bwVol','Count your body weight in pull-ups, dips and other bodyweight volume (uses your latest weight from Body)']].map(([k,l])=>`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" id="st_${k}" data-in="setting" data-k="${k}" ${s[k]?'checked':''} style="width:22px;height:22px"> ${l}</label>`).join('')}
   ${notifOK()?`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" ${notifOn()?'checked':''} data-a="notifToggle" style="width:22px;height:22px"> Show the rest timer in my phone's notification bar</label>`:''}
   <div class="row" style="margin-top:14px"><button class="btn b" data-a="obOpen">Run first-time setup again</button><button class="btn" data-a="wkOpen">📅 My week</button><button class="btn" data-a="cnOpen">💬 About me (coach)</button><button class="btn" data-a="tidyOpen">🧹 Tidy up</button><button class="btn" data-a="backOpen">${backInfo()?'Easing back in: week '+backInfo().wk+' of '+backInfo().weeks:'Ease back in after a break'}</button></div>
-  ${ghSettings()}${bkSettings()}<p class="xs mut" style="margin-top:8px">App build ${BUILD}</p>
+  ${ghSettings()}${bkSettings()}${aiSettings()}<p class="xs mut" style="margin-top:8px">App build ${BUILD}</p>
   <h2 style="font-size:24px;margin-top:20px">Your data</h2><p class="sm mut">${store==='db'?"Saved privately to your Claude account, so it's the same on your phone and computer. Nobody else can see it, including anyone you share this page with.":"Saved on this device only. Download a backup now and then, because clearing your browser data would erase it."}</p>
   <div class="row"><button class="btn" data-a="exportCSV">Copy as CSV</button><button class="btn" data-a="exportJSON">Copy backup</button><button class="btn" data-a="importJSON">Restore backup</button><button class="btn" data-a="impOpen">Import from another app</button>${window.claude?'':'<button class="btn b" data-a="dlBackup">Download backup file</button>'}<label class="btn" for="impf" style="cursor:pointer">Restore from a file</label><input type="file" id="impf" data-in="impFile" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"><button class="btn danger" data-a="wipeAsk">Delete everything</button></div>
   <h2 style="font-size:24px;margin-top:20px">Use it like an app on your phone</h2><p class="sm mut">${window.claude?"Open this page in the Claude app on your phone, or open its link in your phone's browser while signed in to Claude. Your workouts sync either way.":'On iPhone, tap Share then Add to Home Screen. On Android, open the browser menu and tap Install app or Add to Home screen. It then opens full screen and works offline.'}</p>`;
@@ -2030,6 +2051,12 @@ setInterval(tickClock,250);
 
 /* ================= actions ================= */
 const act={
+ aiGo:()=>{if(!CQ.q.trim()){toast('Type your question first');return}AIC=null;aiAsk(CQ.q.trim())},
+ aiFollow:()=>{const v=($('#aiq').value||'').trim();if(v)aiAsk(v)},
+ aiNew:()=>{AIC=null;CQ.q='';coachSheet()},
+ aiApply:el=>{const m=AIC.shown[+el.dataset.v];if(!m||!m.ops)return;CA={t:AIC.t,list:m.ops.map(x=>({...x})),txt:''};caGo();m.done=true;aiShow()},
+ aiKeySave:()=>{const v=($('#aikey').value||'').trim();if(!/^sk-ant-/.test(v)){toast('That doesn\'t look like an Anthropic key (it starts sk-ant-)');return}try{localStorage.setItem('aikey',v)}catch(e){}render(true);toast('Coach connected')},
+ aiKeyOff:()=>{try{localStorage.removeItem('aikey')}catch(e){}render(true);toast('Key removed from this phone')},
  coachOpen:el=>{CQ.swap=null;coachSheet(el&&el.dataset.v?el.dataset.v:undefined)},
  coachAlt:el=>{const A=D.active,it=A.items[+el.dataset.i],tn=A.tpl&&D.templates.find(t=>t.id===A.tpl);CQ.swap=it.ex;CQ.t=tn?tn.id:null;CQ.q=`What could I do instead of ${exOf(it.ex).name}${tn?` in my ${tn.name}`:''}? I'd like it to focus on mobility.`;CA={txt:'',t:CQ.t||(visT()[0]&&visT()[0].id),list:[]};coachSheet()},
  cqIdea:el=>{CQ.q=COACH_IDEAS[+el.dataset.v][1];const q=$('#cqq');if(q){q.value=CQ.q;q.focus()}},
@@ -2334,6 +2361,7 @@ Object.assign(inp,{
  tdHide:t=>{t.checked?TD.hide.add(t.dataset.v):TD.hide.delete(t.dataset.v)},
  tdMerge:t=>{t.checked?TD.merge.add(t.dataset.v):TD.merge.delete(t.dataset.v)},
  cqQ:t=>{CQ.q=t.value},
+ aiModel:t=>{try{localStorage.setItem('aimodel',t.value)}catch(e){}},
  cqT:t=>{CQ.t=t.value||null},
  cqN:t=>{CQ.notes=t.checked},
  caTxt:t=>{CA.txt=t.value},
