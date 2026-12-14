@@ -1,5 +1,5 @@
 // Offline support: the app shell is cached on install; fonts are cached the first time they load.
-const CACHE = 'workouts-v2';
+const CACHE = 'workouts-v3';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -23,4 +23,15 @@ self.addEventListener('fetch', e => {
   if (url.origin === location.origin || /fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return r; })));
   }
+});
+
+// Rest timer notification: buttons talk to the open app; tapping the notification opens it.
+self.addEventListener('notificationclick', e => {
+  const act = e.action; e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    const c = cs[0];
+    if (act && c) { c.postMessage({ rest: act }); return; }
+    if (c) return c.focus();
+    return self.clients.openWindow('./');
+  }));
 });

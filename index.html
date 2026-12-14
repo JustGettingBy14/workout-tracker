@@ -1134,7 +1134,7 @@ const GH_ORIGIN=location.origin;
 const ldTok=k=>{try{const t=JSON.parse(localStorage.getItem(k)||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}};
 let GHT=(t=>t&&!/drive/.test(t.sc||'')?t:null)(ldTok('ghtok')),GDT=ldTok('gdtok'),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
-const BUILD=43;
+const BUILD=44;
 async function updCheck(){if(window.claude||!/^https:/.test(location.protocol)||document.getElementById('updbar'))return;try{const t=await fetch('./index.html?build='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const BUILD=(\d+);/);
  if(m&&+m[1]>BUILD){document.body.insertAdjacentHTML('beforeend',`<button id="updbar" data-a="updGo" style="position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:16px;padding:14px;background:var(--blue);color:var(--on);font:800 16px Nunito,sans-serif;box-shadow:0 8px 24px var(--shadow)">A new version is ready · tap to update</button>`)}}catch(e){}}
 setTimeout(updCheck,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(updCheck,1200)});
@@ -1718,14 +1718,26 @@ function tick(i,j){
  saveMain(800);render();
 }
 function restHTML(){if(!RT)return '';const it=D.active&&D.active.items[RT.i];
- return `<div class="rbox" id="rbox"><div><div class="rl">Rest</div><b class="rtime">${mmss(Math.max(0,(RT.end-Date.now())/1000))}</b></div><div>${it?`<button class="rof" data-a="restPick" data-i="${RT.i}">of ${mmss(RT.dur)}</button>`:`<span class="rof">of ${mmss(RT.dur)}</span>`}</div><button class="rb" data-a="restAdd" data-v="-15">−15</button><button class="rb" data-a="restAdd" data-v="15">+15</button><button class="rb" data-a="restSkip">Skip</button><span class="rbar"><span class="rfill"></span></span></div>`}
+ return `<div class="rbox" id="rbox"><div><div class="rl">Rest</div><b class="rtime">${mmss(Math.max(0,(RT.end-Date.now())/1000))}</b></div><div>${it?`<button class="rof" data-a="restPick" data-i="${RT.i}">of ${mmss(RT.dur)}</button>`:`<span class="rof">of ${mmss(RT.dur)}</span>`}</div><button class="rb" data-a="restAdd" data-v="-15">−15</button><button class="rb" data-a="restAdd" data-v="15">+15</button><button class="rb" data-a="restSkip">Skip</button>${notifOK()&&!S().notif&&Notification.permission!=='denied'?'<button class="rof" data-a="notifToggle" style="grid-column:1/-1;justify-self:start">🔔 Show this timer in my notification bar</button>':''}<span class="rbar"><span class="rfill"></span></span></div>`}
 function restPaint(){const r=$('#rest');if(!RT){r.classList.remove('on');r.innerHTML='';document.querySelectorAll('.rbox').forEach(x=>x.remove());return}
  const inView=view==='workout'&&document.getElementById('wclock');r.classList.toggle('on',!inView);if(!inView&&!r.firstChild)r.innerHTML=restHTML();if(inView)r.innerHTML='';
  if(inView&&!document.querySelector('.wh .rbox')){const wh=document.querySelector('.wh');if(wh)wh.insertAdjacentHTML('beforeend',restHTML())}
  const left=(RT.end-Date.now())/1000;document.querySelectorAll('.rbox').forEach(b=>{b.querySelector('.rtime').textContent=left>0?mmss(Math.ceil(left)):'GO';b.querySelector('.rfill').style.width=clamp(left/RT.dur*100,0,100)+'%';b.classList.toggle('go',left<=0);const o=b.querySelector('.rof');if(o)o.textContent=left>0?'of '+mmss(RT.dur):'Rest over'})}
 function rtSave(){if(D.active){D.active.rt=RT&&!RT.fired?{start:RT.start,end:RT.end,dur:RT.dur,i:RT.i}:null;saveMain(800)}}
-function startRest(sec,i){RT={start:Date.now(),end:Date.now()+sec*1000,dur:sec,fired:false,pip:null,i:i??null};document.querySelectorAll('.rbox').forEach(x=>x.remove());$('#rest').innerHTML='';restPaint();rtSave()}
-function stopRest(){const had=!!RT;RT=null;restPaint();if(had&&D.active&&D.active.rt)rtSave()}
+/* ---------- rest timer in the phone's notification bar ---------- */
+const notifOK=()=>!window.claude&&'Notification' in window&&'serviceWorker' in navigator&&/^https:/.test(location.protocol);
+const notifOn=()=>notifOK()&&S().notif&&Notification.permission==='granted';
+async function restNotify(done){if(!notifOn())return;try{const reg=await navigator.serviceWorker.ready;if(!RT&&!done){(await reg.getNotifications({tag:'rest'})).forEach(n=>n.close());return}
+ const it=D.active&&RT&&RT.i!=null?D.active.items[RT.i]:null,nx=it?exOf(it.ex).name:'',end=new Date(RT?RT.end:Date.now()).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+ if(done)await reg.showNotification('Rest over: next set',{tag:'rest',body:nx?`Up next: ${nx}`:'Time for your next set',renotify:true,silent:false,vibrate:[400,120,400,120,700],requireInteraction:false,icon:'icon-192.png',badge:'icon-192.png'});
+ else{const left=Math.max(0,Math.ceil((RT.end-Date.now())/1000));await reg.showNotification(`Rest · ${mmss(left)} left`,{tag:'rest',body:`Next set at ${end}${nx?' · '+nx:''}`,renotify:false,silent:true,requireInteraction:true,icon:'icon-192.png',badge:'icon-192.png',actions:[{action:'add15',title:'+15s'},{action:'skip',title:'Skip rest'}]})}}catch(e){}}
+async function notifToggle(){if(!notifOK()){toast('Open the phone version of the app to use this');return}
+ if(S().notif){D.settings.notif=false;saveMain(0);RT0=RT;restNotify();render(true);toast('Rest notifications off');return}
+ const p=await Notification.requestPermission();if(p==='granted'){D.settings.notif=true;saveMain(0);render(true);toast("Rest timer will show in your notification bar");if(RT)restNotify()}else toast("Notifications are blocked for this app. Allow them in your phone's settings, then try again")}
+let RT0=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const r=e.data&&e.data.rest;if(!r)return;if(r==='add15'&&RT){RT.end+=15000;RT.dur+=15;RT.fired=false;RT.pip=null;restPaint();rtSave();restNotify()}else if(r==='skip')stopRest()});
+function startRest(sec,i){RT={start:Date.now(),end:Date.now()+sec*1000,dur:sec,fired:false,pip:null,i:i??null};document.querySelectorAll('.rbox').forEach(x=>x.remove());$('#rest').innerHTML='';restPaint();rtSave();RT.nt=Date.now();restNotify()}
+function stopRest(){const had=!!RT,wasFired=RT&&RT.fired;RT=null;restPaint();if(had&&!wasFired)restNotify();if(had&&D.active&&D.active.rt)rtSave()}
 function finishSheet(){
  const A=D.active,w=buildW(A);
  if(!w.items.length){toast('Log at least one set before finishing');return}
@@ -1896,6 +1908,7 @@ function rMore(){
   <label class="f"><span>Weight jump when progressing (kg)</span><input id="st_inc" data-in="setting" data-k="inc" inputmode="decimal" value="${s.inc}"></label>
   <label class="f"><span>Weekly sets per muscle, target</span><div class="row" style="flex-wrap:nowrap"><input id="st_lo" data-in="setting" data-k="lo" inputmode="numeric" value="${s.lo}" aria-label="Lowest"><span>to</span><input id="st_hi" data-in="setting" data-k="hi" inputmode="numeric" value="${s.hi}" aria-label="Highest"></div></label></div>
   ${[['sound','Beep when rest is over'],['vibe','Vibrate when rest is over (Android)'],['awake','Keep the screen on during a workout'],['prefill','Pre-fill every set with your suggested weight and reps, so a normal set is one tap'],['bwVol','Count your body weight in pull-ups, dips and other bodyweight volume (uses your latest weight from Body)']].map(([k,l])=>`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" id="st_${k}" data-in="setting" data-k="${k}" ${s[k]?'checked':''} style="width:22px;height:22px"> ${l}</label>`).join('')}
+  ${notifOK()?`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" ${notifOn()?'checked':''} data-a="notifToggle" style="width:22px;height:22px"> Show the rest timer in my phone's notification bar</label>`:''}
   <div class="row" style="margin-top:14px"><button class="btn b" data-a="obOpen">Run first-time setup again</button><button class="btn" data-a="wkOpen">📅 My week</button><button class="btn" data-a="tidyOpen">🧹 Tidy up</button><button class="btn" data-a="backOpen">${backInfo()?'Easing back in: week '+backInfo().wk+' of '+backInfo().weeks:'Ease back in after a break'}</button></div>
   ${ghSettings()}${bkSettings()}<p class="xs mut" style="margin-top:8px">App build ${BUILD}</p>
   <h2 style="font-size:24px;margin-top:20px">Your data</h2><p class="sm mut">${store==='db'?"Saved privately to your Claude account, so it's the same on your phone and computer. Nobody else can see it, including anyone you share this page with.":"Saved on this device only. Download a backup now and then, because clearing your browser data would erase it."}</p>
@@ -1962,7 +1975,8 @@ function tickClock(){
  if(!RT&&D.active&&D.active.rt&&D.active.rt.end>Date.now()){const r=D.active.rt;RT={...r,fired:false,pip:null}}
  if(RT){const left=(RT.end-Date.now())/1000,sec=Math.ceil(left);restPaint();
   if(left>0&&sec<=3&&RT.pip!==sec){RT.pip=sec;pip()}
-  if(left<=0&&!RT.fired){RT.fired=true;beep();setTimeout(()=>{if(RT&&RT.fired)stopRest()},6000)}}
+  if(left<=0&&!RT.fired){RT.fired=true;beep();restNotify(true);setTimeout(()=>{if(RT&&RT.fired)stopRest()},6000)}
+  else if(left>0&&notifOn()&&Date.now()-(RT.nt||0)>=5000){RT.nt=Date.now();restNotify()}}
  if(HT&&document.getElementById('htime')){const now=Date.now(),el=$('#htime');
   if(now<HT.t0){el.textContent=Math.ceil((HT.t0-now)/1000);$('#hstate').textContent='Get ready'}
   else{const sec=(now-HT.t0)/1000;el.textContent=mmss(sec);$('#hstate').textContent=HT.target&&sec>=HT.target?'Target reached: hold on or stop':'Holding';$('#hfill').style.width=(HT.target?Math.min(100,sec/HT.target*100):0)+'%';if(HT.target&&sec>=HT.target&&!HT.beeped){HT.beeped=true;beep()}}}
@@ -1971,6 +1985,7 @@ setInterval(tickClock,250);
 
 /* ================= actions ================= */
 const act={
+ notifToggle:()=>notifToggle(),
  updGo:()=>{location.reload()},
  bkNow:()=>bkNow(),
  bkRestore:()=>bkRestoreAsk(),
@@ -2079,7 +2094,7 @@ const act={
  ss:el=>{const a=D.active.items,i=+el.dataset.i,x=a[i],y=a[i+1];if(!y)return;if(x.g&&y.g===x.g){y.g=null;if(!a.some((z,k)=>k!==i&&z.g===x.g))x.g=null}else{const g=x.g||String.fromCharCode(65+new Set(a.map(z=>z.g).filter(Boolean)).size);x.g=g;y.g=g}saveMain(800);render(true)},
  restPick:el=>{const i=+el.dataset.i;sheet(shHead('Rest timer')+`<p class="mut">Starts automatically when you tick a set of ${esc(exOf(D.active.items[i].ex).name)}.</p><div class="grid2">${[0,30,45,60,75,90,120,150,180,240,300].map(v=>`<button class="btn${D.active.items[i].rest===v?' b':''}" data-a="restSet" data-i="${i}" data-v="${v}">${v?mmss(v):'Off'}</button>`).join('')}</div>`)},
  restSet:el=>{const i=+el.dataset.i,v=+el.dataset.v;D.active.items[i].rest=v;if(RT&&RT.i===i){if(v){RT.dur=v;RT.end=RT.start+v*1000;RT.fired=RT.end<=Date.now();RT.pip=null;rtSave()}else stopRest()}saveMain(800);closeSheet();render(true);restPaint()},
- restAdd:el=>{if(!RT)return;const v=+el.dataset.v;RT.end=Math.max(Date.now()+1000,RT.end+v*1000);RT.dur=Math.max(5,RT.dur+v);RT.fired=false;RT.pip=null;restPaint();rtSave()},
+ restAdd:el=>{if(!RT)return;const v=+el.dataset.v;RT.end=Math.max(Date.now()+1000,RT.end+v*1000);RT.dur=Math.max(5,RT.dur+v);RT.fired=false;RT.pip=null;restPaint();rtSave();RT.nt=Date.now();restNotify()},
  restSkip:stopRest,
  warm:el=>{const it=D.active.items[+el.dataset.i],sg=suggest(it,D.active.editId),ws=it.sets.find(s=>s.t!=='w'&&s.w!=null),W0=ws?ws.w:sg&&sg.w;
   if(!W0){toast('Enter your working weight first');return}
