@@ -1058,7 +1058,7 @@ function fresh(){
 }
 function tplCard(t){
  const last=sorted().filter(w=>w.tpl===t.id).pop();
- return `<div class="tpl"><div><h3>${esc(t.name)}</h3><div class="sm mut">${esc(t.items.map(i=>exOf(i.ex).name).join(', '))}</div><div class="xs mut">About ${estMin(t.items)} min · ${last?'last done '+esc(fmtD(last.date)):'not done yet'}</div></div><div class="row" style="flex-wrap:nowrap;gap:6px"><button class="btn ib2" data-a="timeTpl" data-v="${t.id}" aria-label="Short on time: trim ${esc(t.name)}"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></button><button class="btn p" data-a="startTpl" data-v="${t.id}">Start</button></div></div>`;
+ return `<div class="tpl"><div><h3>${esc(t.name)}</h3><div class="sm mut">${esc(t.items.map(i=>exOf(i.ex).name).join(', '))}</div><div class="xs mut">About ${estMin(t.items)} min · ${last?'last done '+esc(fmtD(last.date)):'not done yet'}</div></div><div class="row" style="flex-wrap:nowrap;gap:6px"><button class="btn ib2" data-a="coachOpen" data-v="${t.id}" aria-label="Ask your coach about ${esc(t.name)}" style="font-size:18px">💬</button><button class="btn ib2" data-a="timeTpl" data-v="${t.id}" aria-label="Short on time: trim ${esc(t.name)}"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></button><button class="btn p" data-a="startTpl" data-v="${t.id}">Start</button></div></div>`;
 }
 function isDark(){return getComputedStyle(document.body).backgroundColor==='rgb(16, 15, 21)'}
 function applyTheme(){const m=S().theme;if(m==='light'||m==='dark')document.documentElement.dataset.mode=m;else delete document.documentElement.dataset.mode;const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=isDark()?'#100f15':'#f6f4fa'}
@@ -1134,7 +1134,7 @@ const GH_ORIGIN=location.origin;
 const ldTok=k=>{try{const t=JSON.parse(localStorage.getItem(k)||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}};
 let GHT=(t=>t&&!/drive/.test(t.sc||'')?t:null)(ldTok('ghtok')),GDT=ldTok('gdtok'),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
-const BUILD=44;
+const BUILD=45;
 async function updCheck(){if(window.claude||!/^https:/.test(location.protocol)||document.getElementById('updbar'))return;try{const t=await fetch('./index.html?build='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const BUILD=(\d+);/);
  if(m&&+m[1]>BUILD){document.body.insertAdjacentHTML('beforeend',`<button id="updbar" data-a="updGo" style="position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:16px;padding:14px;background:var(--blue);color:var(--on);font:800 16px Nunito,sans-serif;box-shadow:0 8px 24px var(--shadow)">A new version is ready · tap to update</button>`)}}catch(e){}}
 setTimeout(updCheck,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(updCheck,1200)});
@@ -1323,6 +1323,51 @@ function tidyGo(){const hide=[...hiddenT(),...TD.hide];D.settings.hideT=[...new 
  TD.dups.filter(d=>TD.merge.has(d.from)).forEach(({from,to})=>{const sw=x=>x===from?to:x;Object.values(W).forEach(w=>{let ch=false;w.items.forEach(it=>{if(it.ex===from){it.ex=to;ch=true}});if(ch)saveW(w.id)});
   D.templates.forEach(t=>t.items.forEach(it=>{it.ex=sw(it.ex)}));if(D.active)D.active.items.forEach(it=>{it.ex=sw(it.ex)});D.custom=D.custom.filter(c=>c.id!==from);m++});
  bump();saveMain(0);closeSheet();render(true);toast(`Done: ${TD.hide.size} hidden, ${m} merged`)}
+/* ---------- ask your coach: builds a question with your context and opens Claude ---------- */
+let CQ={q:'',t:null,notes:true};
+const COACH_IDEAS=[['Mobility for this routine','What exercises could I add to this routine to improve mobility?'],['Make it knee-friendly','Which exercises in this routine should I swap to go easier on my knees, and what for?'],['Plan around football','How should I arrange my training this week around football so I recover well?'],['Short on kit','I only have bodyweight and a kettlebell today. How should I adapt this routine?'],['Next step in calisthenics','What should my next progression goals be for calisthenics, and how do I train for them?']];
+function tplLine(it){const e=exOf(it.ex),t=e.type,sets=typeof it.sets==='number'?it.sets:(it.sets||[]).length,h=prevFor(it.ex),ws=h?workSets(h.it):[];
+ const last=ws.length?ws.map(s=>t==='wr'?`${fw(s.w)}${U()}×${s.r}`:setTxt(s,t)).slice(0,4).join(', '):'';return `- ${e.name}: ${sets} sets${it.reps?' of '+it.reps+(t==='dur'?'s':''):''}${last?` (last time ${last})`:''}`}
+function coachContext(){const L=[],t=today(),wk=myWeek();
+ if(wk)L.push('My usual week: '+WD.map((d,i)=>`${d.slice(0,3)} ${slotName(wk[i])}`).join(', ')+'.');
+ const bi=backInfo();if(bi)L.push(`I'm easing back in after a break (week ${bi.wk} of ${bi.weeks}, about ${Math.round(bi.f*100)}% of my old weights), adapting as sessions go well.`);
+ const tt=CQ.t&&D.templates.find(x=>x.id===CQ.t);if(tt)L.push(`The routine I'm asking about, "${tt.name}":\n`+tt.items.map(tplLine).join('\n'));
+ const rec=sorted().slice(-5).reverse();if(rec.length)L.push('My last sessions:\n'+rec.map(w=>`- ${fmtD(w.date,{weekday:'short',day:'numeric',month:'short'})}: ${w.name}${w.sport?` (${w.items[0]&&w.items[0].sets[0]&&w.items[0].sets[0].min||''} min)`:' – '+w.items.map(i=>exOf(i.ex).name).slice(0,6).join(', ')}`).join('\n'));
+ const so=soreDays(14),sk=Object.entries(so);if(sk.length)L.push('Recent soreness: '+sk.map(([a,o])=>`${areaName(a).toLowerCase()} (${o.l>=8?'bad':o.l>=5?'sore':'mild'}, ${fmtD(o.k,{day:'numeric',month:'short'})})`).join(', ')+'.');
+ if(GH().cid){const rd=ghReady(),sl=ghStat('sleep'),r=ghStat('rhr');const bits=[];if(sl.avg)bits.push(`average sleep ${hmin(sl.avg)}`);if(r.avg)bits.push(`resting heart rate around ${Math.round(r.avg)} bpm`);if(rd)bits.push(`today my watch says "${rd.label}" (${rd.why})`);if(bits.length)L.push('From my Fitbit: '+bits.join('; ')+'.')}
+ if(CQ.notes&&S().coachNotes)L.push('About me: '+S().coachNotes.trim());
+ return L.join('\n\n')}
+function coachPrompt(){return `You're my strength and conditioning coach. Here's my context from my workout tracker:\n\n${coachContext()}\n\nMy question: ${CQ.q.trim()}\n\nPlease be specific to me and practical in the gym. If anything touches on an injury or medical condition, work around it sensibly and tell me what to check with my doctor or physio rather than diagnosing. If you suggest exercises to add to a routine, finish with a short "Add to routine:" list, one per line, written like "Scapular push-up 2x12" or "Dead hang 3x30s". If you suggest swapping an exercise out, write that line as "Replace <exercise in my routine> with <new exercise> 2x8". I paste these lines straight into my tracker.${CQ.swap?` I'm asking about replacing "${exOf(CQ.swap).name}", so give me 2–3 options and make your top pick the Replace line.`:''}`}
+function coachSheet(tid){if(tid!==undefined)CQ.t=tid;if(CQ.t==null){const n=nextSuggestion();CQ.t=n&&n.t?n.t.id:null}
+ sheet(shHead('Ask your coach')+`<p class="mut" style="margin-top:-6px">Your question opens in Claude with a summary of your training, recovery${S().coachNotes?' and the notes about you':''} included, so the answer fits you.</p>
+ <textarea id="cqq" data-in="cqQ" rows="4" placeholder="e.g. What could I add to my calisthenics push session for mobility?">${esc(CQ.q)}</textarea>
+ <div class="hchips" style="margin-top:8px">${COACH_IDEAS.map(([l,q],i)=>`<button class="chip" data-a="cqIdea" data-v="${i}">${esc(l)}</button>`).join('')}</div>
+ <label class="f" style="margin-top:10px"><span>About this routine (optional)</span><select data-in="cqT"><option value="">None in particular</option>${visT().map(t=>`<option value="${t.id}" ${CQ.t===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>
+ ${S().coachNotes?`<label class="row" style="min-height:40px"><input type="checkbox" data-in="cqN" ${CQ.notes?'checked':''} style="width:22px;height:22px"> Include my notes (conditions, injuries, goals)</label>`:`<button class="lnk sm" data-a="cnOpen" style="margin-top:8px">+ Add notes about you, such as injuries, conditions, goals and kit</button>`}
+ <div class="row" style="margin-top:12px;flex-wrap:nowrap"><button class="btn b" data-a="cqGo" style="flex:1">Ask Claude</button><button class="btn" data-a="cqCopy">Copy</button></div>
+ <button class="btn ghost full" data-a="caOpen" style="margin-top:10px">Paste the coach's exercises into a routine</button>
+ <p class="xs mut" style="margin-top:8px">General coaching, not medical advice. For anything you're being assessed or treated for, your doctor or physio has the final say.</p>`,{k:'coach'})}
+function cnSheet(){sheet(shHead('About you, for the coach')+`<p class="mut" style="margin-top:-6px">Added to your questions so the advice fits. Only goes to Claude when you ask a question with it ticked.</p><textarea id="cnt" rows="7" placeholder="e.g. Being assessed for chronic compartment syndrome in both lower legs – pain comes on after about 20 min of running. Goals: 15 strict pull-ups, handstand. Kit: gym with cables, kettlebells at home.">${esc(S().coachNotes||'')}</textarea><button class="btn b full" data-a="cnSave" style="margin-top:12px">Save</button>`)}
+let CA=null;
+function caParse(txt){const out=[];let l2;String(txt||'').split('\n').forEach(raw=>{const l=raw.replace(/[`*_]/g,'').replace(/^\s*(?:[-•–]|\d+[.)])\s*/,'').trim();if(!l||/^add to routine/i.test(l))return;
+ let from=null;const rm=l.match(/^(?:replace|swap)\s+(.+?)\s+(?:with|for)\s+(.+)$/i);if(rm){from=rm[1].replace(/[:"']/g,'').trim();l2=rm[2]}else l2=l;
+ const m=l2.match(/^(.+?)[\s:,-]+(\d+)\s*[x×]\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*(s|secs?|seconds|min|mins|minutes|reps?)?\b.*$/i);if(!m)return;
+ const dur=m[5]&&/^(s|sec|min)/i.test(m[5]),mul=m[5]&&/^min/i.test(m[5])?60:1,name=m[1].trim();const mt=impMatch(name);
+ let fromId=null;if(from){const t=D.templates.find(x=>x.id===(CA&&CA.t)),fm=impMatch(from),inT=t&&t.items.find(i=>i.ex===fm.id||impWords(exOf(i.ex).name).join('')===impWords(from).join(''));fromId=inT?inT.ex:(fm.id||null)}
+ out.push({name,sets:+m[2],reps:dur?String(+m[3]*mul):(m[4]?m[3]+'-'+m[4]:m[3]),dur,id:mt.sure?mt.id:null,mus:impMusGuess(name),from:fromId,fromName:from})});return out}
+function caSheet(){CA=CA||{txt:'',t:CQ.t||(visT()[0]&&visT()[0].id),list:[]};const L=CA.list;
+ sheet(shHead('Add exercises to a routine')+`<p class="mut" style="margin-top:-6px">Paste the coach's "Add to routine" list. Each line looks like "Scapular push-up 2x12" or "Dead hang 3x30s".</p>
+ <textarea id="cat" data-in="caTxt" rows="5">${esc(CA.txt)}</textarea><button class="btn sm" data-a="caRead" style="margin-top:8px">Read the list</button>
+ ${L.length?`<div class="card" style="margin-top:10px">${L.map((x,i)=>`<label class="row" style="min-height:40px;flex-wrap:nowrap"><input type="checkbox" data-in="caOn" data-i="${i}" ${x.off?'':'checked'} style="width:22px;height:22px"><span class="sp">${x.fromName?`<span class="xs mut" style="display:block">Replaces ${esc(x.from?exOf(x.from).name:x.fromName)}${x.from?'':' (not in this routine, so it will be added)'}</span>`:''}<b>${esc(x.id?exOf(x.id).name:x.name)}</b> <span class="sm mut">${x.sets} × ${esc(x.reps)}${x.dur?' s':''}${x.id?'':' · new exercise'}</span></span></label>`).join('')}</div>
+ <label class="f" style="margin-top:10px"><span>Add to</span><select data-in="caT">${visT().map(t=>`<option value="${t.id}" ${CA.t===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>
+ <label class="row" style="min-height:40px"><input type="checkbox" data-in="caFirst" ${CA.first?'checked':''} style="width:22px;height:22px"> Put them at the start (good for warm-ups and mobility)</label>
+ <button class="btn b full" data-a="caGo" style="margin-top:10px">${L.some(x=>!x.off&&x.from)?'Update routine':'Add '+L.filter(x=>!x.off).length+' exercise'+(L.filter(x=>!x.off).length===1?'':'s')}</button>`:''}`,{k:'ca'})}
+function caGo(){const t=D.templates.find(x=>x.id===CA.t);if(!t)return;leaveSample();const add=[],rp=[];
+ CA.list.filter(x=>!x.off).forEach(x=>{let id=x.id;if(!id){const ex=D.custom.find(c=>c.name.toLowerCase()===x.name.toLowerCase());if(ex)id=ex.id;else{const c={id:uid0('c_'),name:x.name.charAt(0).toUpperCase()+x.name.slice(1),muscle:/mobility|stretch|hang|warm|pass|thoracic|wrist|hip|ankle/i.test(x.name)?'Mobility':x.mus||'Other',sec:[],equip:'Other',type:x.dur?'dur':'bw'};D.custom.push(c);id=c.id}}
+  const ni={ex:id,sets:x.sets,reps:x.reps,rest:x.dur?30:Math.min(S().rest,60),g:null};const k=x.from?t.items.findIndex(i=>i.ex===x.from):-1;
+  if(k>=0){ni.g=t.items[k].g;t.items[k]=ni;rp.push(exOf(x.from).name+' → '+exOf(id).name);if(D.active&&D.active.tpl===t.id){const a=D.active.items.find(i=>i.ex===x.from&&!i.sets.some(s=>s.done));if(a){a.from=a.ex;a.ex=id}}return}
+  if(t.items.some(i=>i.ex===id))return;add.push(ni)});
+ t.items=CA.first?[...add,...t.items]:[...t.items,...add];bump();saveMain(0);closeSheet();render(true);toast(rp.length?`Updated ${t.name}: ${rp.join(', ')}${add.length?` and ${add.length} added`:''}`:`Added ${add.length} to ${t.name}`);CA=null;CQ.swap=null}
 /* ---------- sports and other activities ---------- */
 const SPORTS=['football','basketball','tennis','padel','badminton','squash','rugby','cricket','golf','boxing','martial','climbing','hiking','run','cycle','swim','walk','yoga','othersport'];
 let SP=null;
@@ -1359,7 +1404,7 @@ function rHome(){
  const recent=[];sorted().reverse().some(w=>{(C().byW[w.id]||[]).forEach(p=>recent.push({w,p}));return recent.length>=6});
  const up=!D.active&&n?`<div class="upn${n.pi&&n.pi.deload?' dl':''}" style="margin-top:14px"><div class="xs" style="font-weight:800;opacity:.8">${n.pi?esc(n.pi.P.name||'Your program')+' · '+(n.pi.deload?'deload week':'week '+n.pi.wk+' of '+n.pi.P.weeks):n.wk?(n.wk.now?(n.wk.catch?'Catch up · missed on '+WD[wdi(n.wk.missed[0].k)]:'Today · '+WD[n.wk.ti]):'Next · '+(dayName(n.wk.next.k).replace(/^t/,'T'))):'Up next · the one you did longest ago'}</div><h3>${esc(n.t.name)}</h3><div class="sm" style="font-weight:700">${esc(n.t.items.map(i=>exOf(i.ex).name).join(', '))}</div><div class="row" style="flex-wrap:nowrap;margin-top:12px;gap:8px"><button class="go2" style="margin:0;flex:1" data-a="startTpl" ${n.pi?'data-prog="1"':''} data-v="${n.t.id}">${n.wk&&!n.wk.now?'Do it today instead':"Let's go"} · about ${estMin(n.t.items)} min</button><button class="go2" style="margin:0;width:auto;padding:0 16px;background:rgba(16,15,21,.15);color:var(--on)" data-a="timeTpl" data-v="${n.t.id}" ${n.pi?'data-prog="1"':''}>Short on time?</button></div>${n.wk&&n.wk.missed.length&&!n.wk.catch?`<button class="go2" style="margin:8px 0 0;background:rgba(16,15,21,.15);color:var(--on);font-size:15px" data-a="startTpl" data-v="${n.wk.missed[0].t.id}">Catch up: ${esc(n.wk.missed[0].t.name)} (missed ${WD[wdi(n.wk.missed[0].k)]})</button><button class="lnk xs" data-a="wkSkip" data-v="${n.wk.missed[0].t.id}" style="display:block;margin:8px auto 0;color:var(--on)">Skip ${esc(n.wk.missed[0].t.name)} this week</button>`:''}${n.wk?`<button class="lnk xs" data-a="dayChange" style="display:block;margin:6px auto 0;color:var(--on)">${n.wk.now?'Change today':'Change a day'}</button>`:''}</div>`:'';
  return `<header class="hd"><div class="logo" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#100f15" stroke-width="2.6" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12"/></svg></div><div class="sp"><div class="sm mut">${esc(fmtD(t,{weekday:'long',day:'numeric',month:'long'}))}</div><h1>${greet}</h1></div><button class="modeb" data-a="themeFlip" aria-label="${isDark()?'Switch to day mode':'Switch to night mode'}">${isDark()?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>':'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>'}</button></header>
- <div class="bub">${esc(coachMsg(n))}</div>${weekCards(n)}${backCard()}${planCard()}${ghTile()}
+ <div class="bub">${esc(coachMsg(n))}<button class="lnk sm" data-a="coachOpen" style="display:block;margin-top:8px">💬 Ask your coach</button></div>${weekCards(n)}${backCard()}${planCard()}${ghTile()}
  ${D.active?`<button class="resume" data-a="nav" data-v="workout"><div class="sp"><div class="sm">Workout in progress</div><h3>${esc(D.active.name)}</h3></div><b class="num" style="font-size:26px" id="homeclock">${clk()}</b></button>`:''}
  <div class="rings">${ringsSvg(cw.days/g,lw.sets?cw.sets/lw.sets:(cw.sets?1:0),lw.min?cw.min/lw.min:(cw.min?1:0))}<div class="rs"><div><b style="color:var(--redT)">${cw.days} of ${g}</b><span>days trained this week</span></div><div><b style="color:var(--grnT)">${cw.sets}</b><span>working sets${lw.sets?`, ${lw.sets} last week`:''}</span></div><div><b style="color:var(--bluT)">${hmTxt(cw.min)}</b><span>active, gym and sport${lw.min?` · ${hmTxt(lw.min)} last week`:''}</span></div></div></div>
  <div class="days">${days}</div>
@@ -1909,7 +1954,7 @@ function rMore(){
   <label class="f"><span>Weekly sets per muscle, target</span><div class="row" style="flex-wrap:nowrap"><input id="st_lo" data-in="setting" data-k="lo" inputmode="numeric" value="${s.lo}" aria-label="Lowest"><span>to</span><input id="st_hi" data-in="setting" data-k="hi" inputmode="numeric" value="${s.hi}" aria-label="Highest"></div></label></div>
   ${[['sound','Beep when rest is over'],['vibe','Vibrate when rest is over (Android)'],['awake','Keep the screen on during a workout'],['prefill','Pre-fill every set with your suggested weight and reps, so a normal set is one tap'],['bwVol','Count your body weight in pull-ups, dips and other bodyweight volume (uses your latest weight from Body)']].map(([k,l])=>`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" id="st_${k}" data-in="setting" data-k="${k}" ${s[k]?'checked':''} style="width:22px;height:22px"> ${l}</label>`).join('')}
   ${notifOK()?`<label class="row" style="min-height:44px;margin-top:6px"><input type="checkbox" ${notifOn()?'checked':''} data-a="notifToggle" style="width:22px;height:22px"> Show the rest timer in my phone's notification bar</label>`:''}
-  <div class="row" style="margin-top:14px"><button class="btn b" data-a="obOpen">Run first-time setup again</button><button class="btn" data-a="wkOpen">📅 My week</button><button class="btn" data-a="tidyOpen">🧹 Tidy up</button><button class="btn" data-a="backOpen">${backInfo()?'Easing back in: week '+backInfo().wk+' of '+backInfo().weeks:'Ease back in after a break'}</button></div>
+  <div class="row" style="margin-top:14px"><button class="btn b" data-a="obOpen">Run first-time setup again</button><button class="btn" data-a="wkOpen">📅 My week</button><button class="btn" data-a="cnOpen">💬 About me (coach)</button><button class="btn" data-a="tidyOpen">🧹 Tidy up</button><button class="btn" data-a="backOpen">${backInfo()?'Easing back in: week '+backInfo().wk+' of '+backInfo().weeks:'Ease back in after a break'}</button></div>
   ${ghSettings()}${bkSettings()}<p class="xs mut" style="margin-top:8px">App build ${BUILD}</p>
   <h2 style="font-size:24px;margin-top:20px">Your data</h2><p class="sm mut">${store==='db'?"Saved privately to your Claude account, so it's the same on your phone and computer. Nobody else can see it, including anyone you share this page with.":"Saved on this device only. Download a backup now and then, because clearing your browser data would erase it."}</p>
   <div class="row"><button class="btn" data-a="exportCSV">Copy as CSV</button><button class="btn" data-a="exportJSON">Copy backup</button><button class="btn" data-a="importJSON">Restore backup</button><button class="btn" data-a="impOpen">Import from another app</button>${window.claude?'':'<button class="btn b" data-a="dlBackup">Download backup file</button>'}<label class="btn" for="impf" style="cursor:pointer">Restore from a file</label><input type="file" id="impf" data-in="impFile" accept=".json,application/json" style="position:absolute;width:1px;height:1px;opacity:0"><button class="btn danger" data-a="wipeAsk">Delete everything</button></div>
@@ -1985,6 +2030,16 @@ setInterval(tickClock,250);
 
 /* ================= actions ================= */
 const act={
+ coachOpen:el=>{CQ.swap=null;coachSheet(el&&el.dataset.v?el.dataset.v:undefined)},
+ coachAlt:el=>{const A=D.active,it=A.items[+el.dataset.i],tn=A.tpl&&D.templates.find(t=>t.id===A.tpl);CQ.swap=it.ex;CQ.t=tn?tn.id:null;CQ.q=`What could I do instead of ${exOf(it.ex).name}${tn?` in my ${tn.name}`:''}? I'd like it to focus on mobility.`;CA={txt:'',t:CQ.t||(visT()[0]&&visT()[0].id),list:[]};coachSheet()},
+ cqIdea:el=>{CQ.q=COACH_IDEAS[+el.dataset.v][1];const q=$('#cqq');if(q){q.value=CQ.q;q.focus()}},
+ cqGo:()=>{if(!CQ.q.trim()){toast('Type your question first');return}const u='https://claude.ai/new?q='+encodeURIComponent(coachPrompt());window.open(u,'_blank','noopener')},
+ cqCopy:()=>{if(!CQ.q.trim()){toast('Type your question first');return}copy(coachPrompt(),'Copied. Paste it into Claude')},
+ cnOpen:()=>cnSheet(),
+ cnSave:()=>{D.settings.coachNotes=($('#cnt').value||'').trim();saveMain(0);toast('Saved');coachSheet()},
+ caOpen:()=>{if(!CA||(CQ.t&&CA.t!==CQ.t))CA={txt:'',t:CQ.t||(visT()[0]&&visT()[0].id),list:[]};caSheet()},
+ caRead:()=>{CA.txt=$('#cat').value;CA.list=caParse(CA.txt);if(!CA.list.length)toast('No lines like "Scapular push-up 2x12" found');caSheet()},
+ caGo:()=>caGo(),
  notifToggle:()=>notifToggle(),
  updGo:()=>{location.reload()},
  bkNow:()=>bkNow(),
@@ -2027,7 +2082,7 @@ const act={
  planDrop:el=>{D.settings.plans=plans().filter(p=>p.id!==el.dataset.v);saveMain(0);render(true)},
  exOpen:el=>{const it=D.active.items[+el.dataset.i];it.open=!it.open;render(true)},
  exMenu:el=>{const i=+el.dataset.i,A=D.active,it=A.items[i],t=exOf(it.ex).type,b=(op,l,v,cls)=>`<button class="btn${cls?' '+cls:''}" data-a="exM" data-op="${op}" data-i="${i}" ${v!=null?`data-v="${esc(v)}"`:''}>${l}</button>`;
-  sheet(shHead(esc(exOf(it.ex).name))+`<div class="mlist">${b('focusOn','Focus on this exercise',i)}${t==='wr'?b('warm','Add warm-up sets')+b('plates','Plate calculator'):''}${b('swap','Swap for a different exercise')}${b('exInfo','How to do it',it.ex)}${b('restPick','Rest timer: '+(it.rest?mmss(it.rest):'off'))}${b('noteOn',it.note?'Edit note':'Add a note')}${i<A.items.length-1?b('ss',it.g&&A.items[i+1].g===it.g?'Unlink superset':'Superset with the next exercise'):''}${i>0?b('mv','Move up',-1):''}${i<A.items.length-1?b('mv','Move down',1):''}${it.sets.some(x=>!x.done)?b('exDone','Mark exercise done'):''}${b('rmEx','Remove from this workout',null,'danger')}</div>`)},
+  sheet(shHead(esc(exOf(it.ex).name))+`<div class="mlist">${b('focusOn','Focus on this exercise',i)}${t==='wr'?b('warm','Add warm-up sets')+b('plates','Plate calculator'):''}${b('swap','Swap for a different exercise')}${b('coachAlt','Ask the coach for an alternative')}${b('exInfo','How to do it',it.ex)}${b('restPick','Rest timer: '+(it.rest?mmss(it.rest):'off'))}${b('noteOn',it.note?'Edit note':'Add a note')}${i<A.items.length-1?b('ss',it.g&&A.items[i+1].g===it.g?'Unlink superset':'Superset with the next exercise'):''}${i>0?b('mv','Move up',-1):''}${i<A.items.length-1?b('mv','Move down',1):''}${it.sets.some(x=>!x.done)?b('exDone','Mark exercise done'):''}${b('rmEx','Remove from this workout',null,'danger')}</div>`)},
  exM:el=>{const op=el.dataset.op;closeSheet();act[op](el)},
  noteOn:el=>{const i=+el.dataset.i;D.active.items[i].showNote=true;render(true);const n=document.getElementById('note'+i);if(n)n.focus()},
  backOpen:()=>backSheet(),
@@ -2278,6 +2333,13 @@ Object.assign(inp,{
  wkSet:t=>{const i=+t.dataset.i,[k,v]=t.value.split(':');WK[i]=k==='tpl'?{k,id:v}:k==='sport'?{k,ex:v}:{k:'rest'}},
  tdHide:t=>{t.checked?TD.hide.add(t.dataset.v):TD.hide.delete(t.dataset.v)},
  tdMerge:t=>{t.checked?TD.merge.add(t.dataset.v):TD.merge.delete(t.dataset.v)},
+ cqQ:t=>{CQ.q=t.value},
+ cqT:t=>{CQ.t=t.value||null},
+ cqN:t=>{CQ.notes=t.checked},
+ caTxt:t=>{CA.txt=t.value},
+ caOn:t=>{CA.list[+t.dataset.i].off=!t.checked},
+ caT:t=>{CA.t=t.value},
+ caFirst:t=>{CA.first=t.checked},
  spName:t=>{SP.name=t.value},
  wSport:el=>{const w=W[el.dataset.w];if(!w)return;const old=w.items[0].ex;w.items[0].ex=el.dataset.v;if(!w.name||w.name===exOf(old).name||/^sports?$/i.test(w.name))w.name=exOf(el.dataset.v).name;w.fixed=true;saveW(w.id);bump();render(true);openW(w.id);toast('Changed to '+exOf(el.dataset.v).name)},
  ghAs:t=>{D.settings.gh={...GH(),as:{...(GH().as||{}),[t.dataset.t]:t.value||null}};saveMain(0)},
