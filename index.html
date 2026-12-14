@@ -1135,7 +1135,7 @@ const GH_ORIGIN=location.origin;
 const ldTok=k=>{try{const t=JSON.parse(localStorage.getItem(k)||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}};
 let GHT=(t=>t&&!/drive/.test(t.sc||'')?t:null)(ldTok('ghtok')),GDT=ldTok('gdtok'),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
-const BUILD=51;
+const BUILD=52;
 async function updCheck(){if(window.claude||!/^https:/.test(location.protocol)||document.getElementById('updbar'))return;try{const t=await fetch('./index.html?build='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const BUILD=(\d+);/);
  if(m&&+m[1]>BUILD){document.body.insertAdjacentHTML('beforeend',`<button id="updbar" data-a="updGo" style="position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:16px;padding:14px;background:var(--blue);color:var(--on);font:800 16px Nunito,sans-serif;box-shadow:0 8px 24px var(--shadow)">A new version is ready · tap to update</button>`)}}catch(e){}}
 setTimeout(updCheck,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(updCheck,1200)});
@@ -1265,9 +1265,9 @@ function rHealth(){const g=GH(),hd=g.days||{};
  ${nigglesHTML()}<p class="xs mut" style="margin-top:10px">${esc(ghAgo())}. Your Fitbit app passes new data to Google roughly every 15 minutes while it's open.</p></div>`}
 function drawHealth(){if(view!=='progress'||!document.getElementById('hfig'))return;const hd=GH().days||{},m=HMET[HM],t=today();let ks=[],vs=[];
  if(HRG<=90){for(let i=HRG-1;i>=0;i--){const k=addD(t,-i);ks.push(k);vs.push(hd[k]&&hd[k][HM]!=null?hd[k][HM]:null)}}
- if(HM==='sleep')vs=vs.map(v=>v==null?null:v/60);
  else{for(let wk=51;wk>=0;wk--){const v=[];for(let d=0;d<7;d++){const k=addD(t,-(wk*7+d));if(hd[k]&&hd[k][HM]!=null)v.push(hd[k][HM])}ks.push(addD(t,-wk*7));vs.push(v.length?v.reduce((a,b)=>a+b,0)/v.length:null)}}
- const short=v=>HM==='sleep'?(Math.round(v*10)/10)+'h':v>=100000?Math.round(v/1000)+'k':Math.abs(v)>=100?Math.round(v).toLocaleString('en-GB'):String(Math.round(v*10)/10);line('hfig',ks,vs,{c:m[3],fmt:short,join:HRG>90});const fig=document.getElementById('hfig');if(fig&&!fig.dataset.tap){fig.dataset.tap=1;fig.addEventListener('click',e=>{const r=fig.getBoundingClientRect(),i=Math.round((e.clientX-r.left-40)/(r.width-52)*(ks.length-1));const k=ks[Math.max(0,Math.min(ks.length-1,i))];if(HRG>90){HDAY=addD(k,6)>today()?today():addD(k,6)}else HDAY=k;render(true);const c=document.getElementById('hdaycard');if(c)c.scrollIntoView({block:'center',behavior:'smooth'})})}const ch=document.querySelector('.hchips [aria-pressed=true]');if(ch)ch.scrollIntoView({inline:'center',block:'nearest'})}
+ if(HM==='sleep')vs=vs.map(v=>v==null?null:v/60);
+ const short=v=>HM==='sleep'?(Math.round(v*10)/10)+'h':v>=100000?Math.round(v/1000)+'k':Math.abs(v)>=100?Math.round(v).toLocaleString('en-GB'):String(Math.round(v*10)/10);line('hfig',ks,vs,{c:m[3],fmt:short,join:HRG>90});const fig=document.getElementById('hfig');if(fig)fig._ks=ks;if(fig&&!fig.dataset.tap){fig.dataset.tap=1;fig.addEventListener('click',e=>{const ks=fig._ks||[];if(!ks.length)return;const r=fig.getBoundingClientRect(),i=Math.round((e.clientX-r.left-40)/(r.width-52)*(ks.length-1));const k=ks[Math.max(0,Math.min(ks.length-1,i))];if(HRG>90){HDAY=addD(k,6)>today()?today():addD(k,6)}else HDAY=k;render(true);const c=document.getElementById('hdaycard');if(c)c.scrollIntoView({block:'center',behavior:'smooth'})})}const ch=document.querySelector('.hchips [aria-pressed=true]');if(ch)ch.scrollIntoView({inline:'center',block:'nearest'})}
 /* ---------- Google Drive backup (a private app folder only this app can see) ---------- */
 const BK_NAME='workout-tracker-backup.json',BK_ENABLE='https://console.cloud.google.com/apis/library/drive.googleapis.com?project=workout-tracker-517122';
 let BKBUSY=false;
