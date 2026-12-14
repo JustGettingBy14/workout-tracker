@@ -1006,9 +1006,10 @@ function line(id,keys,vals,opt){
  const draw=()=>{
   const W2=el.clientWidth,H=el.clientHeight,m={l:40,r:12,t:12,b:26},n=keys.length,iw=W2-m.l-m.r,ih=H-m.t-m.b;
   const v=vals.filter(x=>x!=null);if(!v.length){svg.innerHTML=`<text x="${W2/2}" y="${H/2}" text-anchor="middle">Nothing logged yet</text>`;return}
-  let lo=Math.min(...v),hi=Math.max(...v);if(lo===hi){lo-=1;hi+=1}const padv=(hi-lo)*.12;lo-=padv;hi+=padv;if(opt.zero)lo=Math.min(0,lo);
+  let lo=Math.min(...v),hi=Math.max(...v);if(lo===hi){lo-=1;hi+=1}const padv=(hi-lo)*.12;const pos=Math.min(...v)>=0;lo-=padv;hi+=padv;if(opt.zero)lo=Math.min(0,lo);if(pos&&lo<0)lo=0;
+  const raw=(hi-lo)/3,mag=Math.pow(10,Math.floor(Math.log10(raw||1))),step=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k>=raw)||10*mag;lo=Math.floor(lo/step)*step;if(pos&&lo<0)lo=0;hi=Math.ceil(hi/step)*step;if(hi<=lo)hi=lo+step;
   const x=i=>m.l+(n>1?i*iw/(n-1):iw/2),y=q=>m.t+ih-(q-lo)/(hi-lo)*ih;
-  const ticks=[0,1,2,3].map(i=>lo+(hi-lo)*i/3);
+  const ticks=[];for(let tk=lo;tk<=hi+step/2;tk+=step)ticks.push(Math.round(tk*1e6)/1e6);
   let g=ticks.map(tk=>`<line x1="${m.l}" x2="${W2-m.r}" y1="${y(tk)}" y2="${y(tk)}" stroke="var(--line)"/><text x="${m.l-6}" y="${y(tk)+4}" text-anchor="end">${esc(opt.fmt?opt.fmt(tk):Math.round(tk*10)/10)}</text>`).join('');
   const xi=W2<520?[0,n-1]:[0,Math.floor((n-1)/2),n-1];
   g+=[...new Set(xi)].map((i,j,a)=>`<text x="${x(i)}" y="${H-6}" text-anchor="${j===0?'start':j===a.length-1?'end':'middle'}">${esc(fmtD(keys[i],{day:'numeric',month:'short'}))}</text>`).join('');
@@ -1134,7 +1135,7 @@ const GH_ORIGIN=location.origin;
 const ldTok=k=>{try{const t=JSON.parse(localStorage.getItem(k)||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}};
 let GHT=(t=>t&&!/drive/.test(t.sc||'')?t:null)(ldTok('ghtok')),GDT=ldTok('gdtok'),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
-const BUILD=49;
+const BUILD=51;
 async function updCheck(){if(window.claude||!/^https:/.test(location.protocol)||document.getElementById('updbar'))return;try{const t=await fetch('./index.html?build='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const BUILD=(\d+);/);
  if(m&&+m[1]>BUILD){document.body.insertAdjacentHTML('beforeend',`<button id="updbar" data-a="updGo" style="position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:16px;padding:14px;background:var(--blue);color:var(--on);font:800 16px Nunito,sans-serif;box-shadow:0 8px 24px var(--shadow)">A new version is ready · tap to update</button>`)}}catch(e){}}
 setTimeout(updCheck,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(updCheck,1200)});
@@ -1241,6 +1242,15 @@ function ghSettings(){if(!ghOK())return `<h2 style="font-size:24px;margin-top:20
  const g=GH();if(!g.cid)return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">Bring in steps, sleep, resting heart rate, weigh-ins and the workouts your watch records.</p><div class="row"><button class="btn b" data-a="ghQuick">Connect Fitbit / Google Health</button><button class="btn ghost sm" data-a="ghSetupOpen">Use my own Client ID</button></div>`;
  return `<h2 style="font-size:24px;margin-top:20px">Fitbit and Google Health</h2><p class="sm mut">${esc(ghAgo())}${g.err?' · last problem: '+esc(g.err):''}</p><label class="row" style="min-height:44px"><input type="checkbox" data-in="ghAutoI" ${g.manual?'':'checked'} style="width:22px;height:22px"> Sync automatically when I open the app</label><div class="sm" style="font-weight:800;margin-top:8px">What your watch logs as…</div>${WATCH_AS.map(([T,l,opts])=>`<label class="row" style="min-height:44px;flex-wrap:nowrap"><span class="sp">${l} is usually</span><select data-in="ghAs" data-t="${T}" style="width:auto"><option value="">${l}</option>${opts().filter(x=>!(T==='TENNIS'&&x==='tennis')).map(x=>`<option value="${x}" ${watchAs(T)===x?'selected':''}>${esc(exOf(x).name)}</option>`).join('')}</select></label>`).join('')}<p class="xs mut" style="margin:-2px 0 6px">A sport you've planned for that day, or set in My week, wins over this. You can also fix any session by opening it and tapping "Wrong sport?".</p><label class="row" style="min-height:44px"><input type="checkbox" data-in="ghEx" ${g.noEx?'':'checked'} style="width:22px;height:22px"> Add workouts my watch records (walks under 30 minutes are skipped)</label><div class="row"><button class="btn b" data-a="ghSync">Sync now</button><button class="btn" data-a="ghSetupOpen">Change Client ID</button><button class="btn danger" data-a="ghOff">Disconnect</button></div>`}
 let HM='kcal',HRG=30,SHOWH=false;
+let HDAY=null;
+function dayCard(){const hd=GH().days||{},t=today();if(!HDAY||HDAY>t)HDAY=t;const k=HDAY,d=hd[k]||{},ws=sorted().filter(w=>w.date===k),so=Object.assign({},(S().sore||{})[k]||{},...ws.map(w=>w.sore||{}));
+ const tiles=Object.keys(HMET).filter(x=>d[x]!=null).map(x=>`<div class="htile"><span class="hv">${esc(HMET[x][2](d[x]))}</span><span class="hl">${esc(HMET[x][0])}${/^(bpm|ms|%|kg)$/.test(HMET[x][1])?' ('+HMET[x][1]+')':''}</span></div>`).join('');
+ const nav=(dir,dis)=>`<button class="ib" data-a="hDay" data-v="${dir}" ${dis?'disabled style="opacity:.3"':''} aria-label="${dir<0?'Previous':'Next'} day">${dir<0?'‹':'›'}</button>`;
+ return `<h3 style="margin-top:18px">Day by day</h3><div class="card" id="hdaycard" style="margin-top:8px"><div class="row" style="flex-wrap:nowrap">${nav(-1,k<=addD(t,-399))}<div class="sp" style="text-align:center"><b style="font-size:18px">${k===t?'Today':k===addD(t,-1)?'Yesterday':esc(fmtD(k,{weekday:'long'}))}</b><div class="xs mut">${esc(fmtD(k,{day:'numeric',month:'long',year:'numeric'}))}</div></div>${nav(1,k>=t)}</div>
+ ${tiles?`<div class="hgrid" style="margin-top:10px">${tiles}</div>`:'<p class="sm mut" style="margin-top:10px">No watch data for this day.</p>'}
+ ${ws.length?`<div style="margin-top:10px">${ws.map(w=>{const st=wStats(w);return `<button class="hrow" data-a="openW" data-v="${w.id}"><span class="sp"><b>${esc(w.name)}</b><span class="xs mut" style="display:block">${w.sport?hmTxt(Math.round((w.items[0]&&w.items[0].sets[0]&&w.items[0].sets[0].min)||st.dur/6e4||0)):st.sets+' sets · '+hmTxt(Math.round(st.dur/6e4))}</span></span><span class="sm">${w.watch?[w.watch.kcal?w.watch.kcal+' kcal':'',w.watch.hr?w.watch.hr+' bpm':'',w.watch.azm?w.watch.azm+' zone min':''].filter(Boolean).join(' · '):''}</span></button>`}).join('')}</div>`:'<p class="sm mut" style="margin-top:6px">No sessions logged.</p>'}
+ ${Object.keys(so).length?`<p class="sm" style="margin-top:6px">Sore: ${Object.entries(so).map(([a,l])=>`${areaName(a).toLowerCase()} (${l>=8?'bad':l>=5?'sore':'mild'})`).join(', ')}</p>`:''}
+ <p class="xs mut" style="margin-top:8px">Tap a point on the chart to jump to that day, or swipe this card.</p></div>`}
 function rHealth(){const g=GH(),hd=g.days||{};
  if(!g.cid)return `<div class="sec"><h2>Health</h2><p class="mut">Connect your Fitbit or Pixel Watch in Me › Settings to see calories, steps, sleep and recovery here.</p>${ghOK()?'<button class="btn b" data-a="ghQuick">Connect Fitbit / Google Health</button>':''}${nigglesHTML()}</div>`;
  const have=Object.keys(HMET).filter(k=>Object.values(hd).some(d=>d[k]!=null));if(!have.includes(HM)&&have.length)HM=have[0];const m=HMET[HM],st=ghStat(HM,HRG),cum=['kcal','akcal','steps','azm'].includes(HM),pv=cum&&st.latest&&st.latest.k===today()?st.vals.slice(1):st.vals,best=pv.length?(m[4]<0?Math.min(...pv):Math.max(...pv)):null,avg=pv.length?pv.reduce((a,b)=>a+b,0)/pv.length:null;
@@ -1250,12 +1260,14 @@ function rHealth(){const g=GH(),hd=g.days||{};
  <div class="card" style="margin-top:10px"><div class="row" style="flex-wrap:nowrap"><div class="sp"><div class="xs mut">${cum&&st.latest&&st.latest.k===today()?'Today so far':'Latest'}</div><b class="num" style="font-size:34px;line-height:1.1">${st.latest?esc(m[2](st.latest.v)):'–'}</b> <span class="sm mut">${esc(m[1])}</span></div><div class="seg" style="width:auto">${[[30,'30d'],[90,'90d'],[365,'1y']].map(([n,l])=>`<button data-a="hRange" data-v="${n}" aria-pressed="${HRG===n}">${l}</button>`).join('')}</div></div>
   <div class="row sm" style="gap:16px;margin-top:6px"><span><span class="mut">Average</span> <b>${avg!=null?esc(m[2](avg)):'–'}</b></span><span><span class="mut">${m[4]<0?'Lowest':'Best'}</span> <b>${best!=null?esc(m[2](best)):'–'}</b></span><span><span class="mut">Days</span> <b>${pv.length}</b></span></div>
   <div class="fig" id="hfig" style="min-height:200px;margin-top:8px"><svg></svg></div></div>
+ ${dayCard()}
  ${ws.length?`<h3 style="margin-top:18px">Recent sessions from your watch</h3><div class="card" style="margin-top:8px;padding:4px 14px">${ws.map(w=>`<button class="hrow" data-a="openW" data-v="${w.id}"><span class="sp"><b>${esc(w.name)}</b><span class="xs mut" style="display:block">${esc(fmtD(w.date,{weekday:'short',day:'numeric',month:'short'}))}</span></span><span class="sm">${[w.watch.kcal?w.watch.kcal+' kcal':'',w.watch.hr?w.watch.hr+' bpm':'',w.watch.azm?w.watch.azm+' zone min':''].filter(Boolean).join(' · ')}</span></button>`).join('')}</div>`:''}
  ${nigglesHTML()}<p class="xs mut" style="margin-top:10px">${esc(ghAgo())}. Your Fitbit app passes new data to Google roughly every 15 minutes while it's open.</p></div>`}
 function drawHealth(){if(view!=='progress'||!document.getElementById('hfig'))return;const hd=GH().days||{},m=HMET[HM],t=today();let ks=[],vs=[];
  if(HRG<=90){for(let i=HRG-1;i>=0;i--){const k=addD(t,-i);ks.push(k);vs.push(hd[k]&&hd[k][HM]!=null?hd[k][HM]:null)}}
+ if(HM==='sleep')vs=vs.map(v=>v==null?null:v/60);
  else{for(let wk=51;wk>=0;wk--){const v=[];for(let d=0;d<7;d++){const k=addD(t,-(wk*7+d));if(hd[k]&&hd[k][HM]!=null)v.push(hd[k][HM])}ks.push(addD(t,-wk*7));vs.push(v.length?v.reduce((a,b)=>a+b,0)/v.length:null)}}
- const short=v=>HM==='sleep'?(Math.round(v/6)/10)+'h':v>=10000?Math.round(v/1000)+'k':v>=1000?(Math.round(v/100)/10)+'k':String(Math.round(v*10)/10);line('hfig',ks,vs,{c:m[3],fmt:short,join:HRG>90});const ch=document.querySelector('.hchips [aria-pressed=true]');if(ch)ch.scrollIntoView({inline:'center',block:'nearest'})}
+ const short=v=>HM==='sleep'?(Math.round(v*10)/10)+'h':v>=100000?Math.round(v/1000)+'k':Math.abs(v)>=100?Math.round(v).toLocaleString('en-GB'):String(Math.round(v*10)/10);line('hfig',ks,vs,{c:m[3],fmt:short,join:HRG>90});const fig=document.getElementById('hfig');if(fig&&!fig.dataset.tap){fig.dataset.tap=1;fig.addEventListener('click',e=>{const r=fig.getBoundingClientRect(),i=Math.round((e.clientX-r.left-40)/(r.width-52)*(ks.length-1));const k=ks[Math.max(0,Math.min(ks.length-1,i))];if(HRG>90){HDAY=addD(k,6)>today()?today():addD(k,6)}else HDAY=k;render(true);const c=document.getElementById('hdaycard');if(c)c.scrollIntoView({block:'center',behavior:'smooth'})})}const ch=document.querySelector('.hchips [aria-pressed=true]');if(ch)ch.scrollIntoView({inline:'center',block:'nearest'})}
 /* ---------- Google Drive backup (a private app folder only this app can see) ---------- */
 const BK_NAME='workout-tracker-backup.json',BK_ENABLE='https://console.cloud.google.com/apis/library/drive.googleapis.com?project=workout-tracker-517122';
 let BKBUSY=false;
@@ -1613,6 +1625,8 @@ function rFocus(A,st){
 let FSW=null;
 document.addEventListener('pointerdown',e=>{const c=e.target.closest('#fcard');FSW=c&&!e.target.closest('input,button')?{x:e.clientX,y:e.clientY,t:Date.now()}:null});
 document.addEventListener('pointercancel',()=>{FSW=null});
+let HSW=null;document.addEventListener('pointerdown',e=>{HSW=e.target.closest('#hdaycard')&&!e.target.closest('button')?{x:e.clientX,y:e.clientY}:null});
+document.addEventListener('pointerup',e=>{if(!HSW)return;const dx=e.clientX-HSW.x,dy=e.clientY-HSW.y;HSW=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){const n=addD(HDAY||today(),dx<0?1:-1);if(n<=today()){HDAY=n;render(true)}}});
 document.addEventListener('pointerup',e=>{if(!FSW||!D.active||!D.active.focus)return;const dx=e.clientX-FSW.x,dy=e.clientY-FSW.y,old=Date.now()-FSW.t>1500;FSW=null;if(old||e.target.closest('button'))return;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){const n=clamp((D.active.fi||0)+(dx<0?1:-1),0,D.active.items.length-1);if(n!==D.active.fi){D.active.fi=n;saveMain(800);render(true)}}});
 /* ---------- first-time setup ---------- */
 const POOLS={
@@ -2111,6 +2125,7 @@ const act={
  hOpen:el=>{HM=el.dataset.v;ptab='health';go('progress')},
  hMet:el=>{HM=el.dataset.v;render(true)},
  hRange:el=>{HRG=+el.dataset.v;render(true)},
+ hDay:el=>{const n=addD(HDAY||today(),+el.dataset.v);if(n>today())return;HDAY=n;render(true)},
  ghQuick:()=>{D.settings.gh={...GH(),cid:GH_CID,ok:false};GHT=null;saveMain(0);render(true);ghSync()},
  ghOff:()=>{try{if(GHT&&window.google)google.accounts.oauth2.revoke(GHT.tok,()=>{})}catch(e){}GHT=null;try{localStorage.removeItem('ghtok')}catch(e){}D.settings.gh=null;saveMain(0);render(true);toast('Disconnected. Workouts already brought in stay in your history.')},
  sportOpen:()=>sportSheet(),
