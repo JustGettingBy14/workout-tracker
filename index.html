@@ -1134,7 +1134,7 @@ const GH_ORIGIN=location.origin;
 const ldTok=k=>{try{const t=JSON.parse(localStorage.getItem(k)||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}};
 let GHT=(t=>t&&!/drive/.test(t.sc||'')?t:null)(ldTok('ghtok')),GDT=ldTok('gdtok'),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
-const BUILD=47;
+const BUILD=48;
 async function updCheck(){if(window.claude||!/^https:/.test(location.protocol)||document.getElementById('updbar'))return;try{const t=await fetch('./index.html?build='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const BUILD=(\d+);/);
  if(m&&+m[1]>BUILD){document.body.insertAdjacentHTML('beforeend',`<button id="updbar" data-a="updGo" style="position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:16px;padding:14px;background:var(--blue);color:var(--on);font:800 16px Nunito,sans-serif;box-shadow:0 8px 24px var(--shadow)">A new version is ready · tap to update</button>`)}}catch(e){}}
 setTimeout(updCheck,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(updCheck,1200)});
@@ -1538,6 +1538,8 @@ document.addEventListener('pointercancel',()=>{if(SW){SW.tr.style.transform='';S
 
 
 /* ---------- one-tap sets ---------- */
+const hintify=s=>{if(!s||s.done||s.t==='w')return;['w','r','s','km','min'].forEach(f=>{if(s[f]!=null&&!(s.pf&&s.pf[f]===null))(s.pf||(s.pf={}))[f]=s[f]})};
+function hintMigrate(){const A=D.active;if(!A||A.pf2)return;A.items.forEach(it=>it.sets.forEach(hintify));A.pf2=true}
 const isPf=(s,f)=>!!(s&&!s.done&&s.pf&&s.pf[f]!=null&&s[f]!=null&&s[f]===s.pf[f]);
 function prefill(it,skip){
  if(!S().prefill)return;const t=exOf(it.ex).type,p=prevFor(it.ex,skip),sg=suggest(it,skip),prev=p?workSets(p.it):[];
@@ -1678,7 +1680,7 @@ function obBuild(){
 function newActive(name,tpl,items,deload){
  leaveSample();const BI=backInfo();
  D.active={id:uid0('w'),name,tpl:tpl||null,start:Date.now(),notes:'',deload:!!deload,items:items.map(it=>({ex:it.ex,rest:it.rest??S().rest,reps:it.reps||'',g:it.g||null,note:'',sets:(it.preset||Array.from({length:deload?Math.max(1,Math.round((it.sets||1)*.6)):BI&&BI.setF<1&&exOf(it.ex).type!=='cardio'?Math.max(Math.min(2,it.sets||1),Math.round((it.sets||1)*BI.setF)):(it.sets||1)},()=>({t:'n'})))}))};if(BI&&!deload)D.active.back=BI.wk+'/'+BI.weeks;
- D.active.items.forEach(it=>prefill(it));
+ D.active.items.forEach(it=>{it.sets.forEach(hintify);prefill(it)});D.active.pf2=true;
  saveMain(0);keepAwake(true);go('workout');
 }
 /* ---------- easing back in after a break ---------- */
@@ -2035,7 +2037,7 @@ function plateSheet(kg){
 
 /* ================= render ================= */
 let pendingRender=false;
-function render(force){
+function render(force){hintMigrate();
  const a=document.activeElement;
  if(!force&&a&&a.matches&&a.matches('input:not([type=checkbox]),textarea')&&$('#view').contains(a)&&a.dataset.in!=='pkq'){pendingRender=true;renderNav();return}
  pendingRender=false;applyTheme();renderNav();
