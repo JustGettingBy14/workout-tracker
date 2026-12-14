@@ -1134,7 +1134,7 @@ const GH_ORIGIN=location.origin;
 const ldTok=k=>{try{const t=JSON.parse(localStorage.getItem(k)||'null');return t&&t.exp>Date.now()+60000?t:null}catch(e){return null}};
 let GHT=(t=>t&&!/drive/.test(t.sc||'')?t:null)(ldTok('ghtok')),GDT=ldTok('gdtok'),GHBUSY=false,GHARM=false;
 const GH_CID='18704176414-6c84q8q692up0bnd27jj01855mgho731.apps.googleusercontent.com';
-const BUILD=42;
+const BUILD=43;
 async function updCheck(){if(window.claude||!/^https:/.test(location.protocol)||document.getElementById('updbar'))return;try{const t=await fetch('./index.html?build='+Date.now(),{cache:'no-store'}).then(r=>r.text()),m=t.match(/const BUILD=(\d+);/);
  if(m&&+m[1]>BUILD){document.body.insertAdjacentHTML('beforeend',`<button id="updbar" data-a="updGo" style="position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:16px;padding:14px;background:var(--blue);color:var(--on);font:800 16px Nunito,sans-serif;box-shadow:0 8px 24px var(--shadow)">A new version is ready · tap to update</button>`)}}catch(e){}}
 setTimeout(updCheck,2500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(updCheck,1200)});
@@ -1472,15 +1472,17 @@ document.addEventListener('pointercancel',()=>{if(SW){SW.tr.style.transform='';S
 
 
 /* ---------- one-tap sets ---------- */
+const isPf=(s,f)=>!!(s&&!s.done&&s.pf&&s.pf[f]!=null&&s[f]!=null&&s[f]===s.pf[f]);
 function prefill(it,skip){
  if(!S().prefill)return;const t=exOf(it.ex).type,p=prevFor(it.ex,skip),sg=suggest(it,skip),prev=p?workSets(p.it):[];
  const [lo,hi]=String(it.reps||'').split('-').map(Number);let k=0;
- it.sets.forEach(s=>{if(s.t==='w'||s.done)return;const pv=prev[k]||prev[prev.length-1];k++;
+ it.sets.forEach(s=>{if(s.t==='w'||s.done)return;const pv=prev[k]||prev[prev.length-1];k++;const b4={w:s.w,r:s.r,s:s.s,km:s.km,min:s.min};
   if(sg&&sg.r!=null&&t==='bw'&&s.r==null)s.r=sg.r;if(sg&&sg.s!=null&&t==='dur'&&s.s==null)s.s=sg.s;
   if(t==='wr'){if(s.w==null&&sg&&sg.w!=null)s.w=sg.w;else if(s.w==null&&pv)s.w=pv.w??null;if(s.r==null&&sg&&sg.r!=null)s.r=sg.r;else if(s.r==null&&pv)s.r=pv.r??null}
   else if(t==='bw'){if(s.r==null)s.r=pv&&pv.r!=null?pv.r:(lo||null);if(s.w==null&&pv&&pv.w)s.w=pv.w}
   else if(t==='dur'){if(s.s==null)s.s=pv&&pv.s!=null?pv.s:(hi||lo||null)}
-  else if(pv){if(s.km==null)s.km=pv.km??null;if(s.min==null)s.min=pv.min??null}});
+  else if(pv){if(s.km==null)s.km=pv.km??null;if(s.min==null)s.min=pv.min??null}
+  Object.keys(b4).forEach(f=>{if(b4[f]==null&&s[f]!=null){(s.pf||(s.pf={}))[f]=s[f]}})});
 }
 /* ---------- time estimates and trimming ---------- */
 function estMin(items){let sec=0;items.forEach(it=>{const n=it.sets&&it.sets.length!=null?it.sets.length:(it.sets||1);sec+=exOf(it.ex).type==='cardio'?25*60:n*(45+(it.rest??S().rest))});return Math.max(5,Math.round(sec/60/5)*5+5)}
@@ -1517,7 +1519,7 @@ function rFocus(A,st){
  const fi=clamp(A.fi||0,0,A.items.length-1),it=A.items[fi],e=exOf(it.ex),t=e.type,j=it.sets.findIndex(x=>!x.done),s=j>=0?it.sets[j]:null;
  const sg=suggest(it,A.editId),p=prevFor(it.ex,A.editId),pv=p&&s?workSets(p.it)[workIdx(it,j)]:null,nWork=it.sets.filter(x=>x.t!=='w').length;
  const addW=it.addW||(s&&s.w),wlab='added '+U()+' (belt, vest)';const fields=t==='wr'?[['w',U(),U()==='kg'?2.5:5],['r','reps',1]]:t==='bw'?[['r','reps',1],...(addW?[['w',wlab,U()==='kg'?2.5:5]]:[])]:t==='dur'?[['s','seconds',5],...(addW?[['w',wlab,U()==='kg'?2.5:5]]:[])]:[['km','km',.5],['min','min',1]];
- const big=([f,lab,st2])=>{const v=s?(f==='w'?fw(s.w):s[f]??''):'',ph=s&&s.t!=='w'?(f==='w'&&sg&&sg.w!=null?fw(sg.w):pv&&pv[f]!=null?(f==='w'?fw(pv[f]):pv[f]):''):'';
+ const big=([f,lab,st2])=>{const v=s&&!isPf(s,f)?(f==='w'?fw(s.w):s[f]??''):'',ph=s&&isPf(s,f)?(f==='w'?fw(s.w):String(s[f])):s&&s.t!=='w'?(f==='w'&&sg&&sg.w!=null?fw(sg.w):pv&&pv[f]!=null?(f==='w'?fw(pv[f]):pv[f]):''):'';
   return `<div class="fbox"><button class="fstep" data-a="fstep" data-f="${f}" data-v="-${st2}" aria-label="Less ${lab}">−</button><div class="fval"><input inputmode="decimal" data-in="set" data-i="${fi}" data-j="${j}" data-f="${f}" id="s${fi}_${j}_${f}" value="${v}" placeholder="${esc(ph||'0')}" aria-label="${lab}"><span>${lab}</span></div><button class="fstep" data-a="fstep" data-f="${f}" data-v="${st2}" aria-label="More ${lab}">+</button></div>`};
  const dots=A.items.map((x,k)=>`<button class="fdot${k===fi?' on':''}${x.sets.length&&x.sets.every(y=>y.done)?' ok':''}" data-a="fgo" data-v="${k}" aria-label="${esc(exOf(x.ex).name)}"></button>`).join('');
  return `<div class="wh"><div class="sp"><b class="num" style="font-size:22px">${esc(A.name)}</b><div class="xs mut">${st.sets} sets · ${short(toU(st.vol))} ${U()}</div></div><span class="clock" id="wclock">${clk()}</span><button class="btn" data-a="focusOff">List</button><button class="btn p" data-a="finish">Finish</button></div>
@@ -1669,7 +1671,7 @@ function suggest(it,skip){
 function setRow(it,i,s,j,prevSets,sg){
  const t=exOf(it.ex).type,pv=prevSets[s.t==='w'?-1:workIdx(it,j)];
  const ph=(f)=>{if(s.t==='w')return '';if(f==='w'&&sg&&sg.w!=null)return fw(sg.w);return pv&&pv[f]!=null?(f==='w'?fw(pv[f]):pv[f]):''};
- const inp=(f,mode,lab)=>`<input inputmode="${mode}" data-in="set" data-i="${i}" data-j="${j}" data-f="${f}" id="s${i}_${j}_${f}" value="${f==='w'?fw(s.w):s[f]??''}" placeholder="${esc(ph(f))}" aria-label="${lab}">`;
+ const inp=(f,mode,lab)=>`<input inputmode="${mode}" data-in="set" data-i="${i}" data-j="${j}" data-f="${f}" id="s${i}_${j}_${f}" value="${isPf(s,f)?'':f==='w'?fw(s.w):s[f]??''}" placeholder="${esc(isPf(s,f)?(f==='w'?fw(s.w):s[f]):ph(f))}" aria-label="${lab}">`;
  const lab=s.t==='w'?'W':s.t==='d'?'D':s.t==='f'?'F':String(workIdx(it,j)+1);
  let cells;
  if(t==='wr')cells=inp('w','decimal',U())+'</td><td>'+inp('r','numeric','Reps');
@@ -2153,7 +2155,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!
 
 /* inputs */
 const inp={
- set:t=>{const A=D.active;if(!A)return;const s=A.items[+t.dataset.i].sets[+t.dataset.j],f=t.dataset.f;let v=num(t.value);if(f==='w')v=fromU(v);if(f==='rpe'&&v!=null)v=clamp(v,1,10);s[f]=v;saveMain(1500)},
+ set:t=>{const A=D.active;if(!A)return;const s=A.items[+t.dataset.i].sets[+t.dataset.j],f=t.dataset.f;let v=num(t.value);if(f==='w')v=fromU(v);if(f==='rpe'&&v!=null)v=clamp(v,1,10);if(v==null&&s.pf&&s.pf[f]!=null){s[f]=s.pf[f]}else{s[f]=v;if(s.pf&&s.pf[f]!=null)s.pf[f]=null}saveMain(1500)},
  wname:t=>{D.active.name=t.value;saveMain(1500)},
  wnotes:t=>{D.active.notes=t.value;saveMain(1500)},
  exnote:t=>{D.active.items[+t.dataset.i].note=t.value;saveMain(1500)},
